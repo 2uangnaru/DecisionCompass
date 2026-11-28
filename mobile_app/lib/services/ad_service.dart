@@ -13,9 +13,22 @@ export 'ad_runtime.dart';
 
 /// Google's TEST units and compile-time production configuration.
 class AdConstants {
-  /// Ads stay completely off in production until `--dart-define=ADS_ENABLED=true`
-  /// and production ad unit IDs are supplied.
-  static const adsEnabled = bool.fromEnvironment('ADS_ENABLED');
+  /// An explicit flag overrides the Android release default. Without the
+  /// flag, a release enables ads when all four Android IDs are configured.
+  static bool get adsEnabled {
+    if (const bool.hasEnvironment('ADS_ENABLED')) {
+      return const bool.fromEnvironment('ADS_ENABLED');
+    }
+    return kReleaseMode &&
+        !kIsWeb &&
+        Platform.isAndroid &&
+        _androidAppId.isNotEmpty &&
+        realAndroidBannerUnitId.isNotEmpty &&
+        realAndroidInterstitialUnitId.isNotEmpty &&
+        realAndroidRewardedUnitId.isNotEmpty;
+  }
+
+  static const _androidAppId = String.fromEnvironment('ADMOB_ANDROID_APP_ID');
 
   static const testAndroidInterstitialUnitId =
       'ca-app-pub-3940256099942544/1033173712';

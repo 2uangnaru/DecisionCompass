@@ -219,21 +219,33 @@ slot first appears after that result.
   standard format (up to 90dp), rather than silently expanding the UI.
   Revisit this API when upgrading the SDK.
 
-### Production configuration (owner supplies later)
+### Android build with production AdMob IDs
 
-`AdConstants` in `ad_service.dart` contains Google's default adaptive **test**
-units. An Android production banner unit can be supplied at build time:
+From `mobile_app/`, save an Android build configuration such as `admob.android.json`
+with the four IDs from the AdMob app linked to `com.astracue.cosmicdecisions`.
 
-```powershell
-flutter build apk --release --dart-define=ADMOB_ANDROID_BANNER_UNIT_ID=YOUR_REAL_BANNER_UNIT_ID
+```json
+{
+  "ADMOB_ANDROID_APP_ID": "YOUR_ANDROID_APP_ID",
+  "ADMOB_ANDROID_BANNER_UNIT_ID": "YOUR_ANDROID_BANNER_UNIT_ID",
+  "ADMOB_ANDROID_INTERSTITIAL_UNIT_ID": "YOUR_ANDROID_INTERSTITIAL_UNIT_ID",
+  "ADMOB_ANDROID_REWARDED_UNIT_ID": "YOUR_ANDROID_REWARDED_UNIT_ID"
+}
 ```
 
-An empty define uses Google's test unit. `ADMOB_IOS_BANNER_UNIT_ID` is also
-available, but iOS behavior is not device-verified. The Android manifest still
-has a sample AdMob **App ID** (not an ad unit ID); replace it with the owner's
-App ID and configure UMP messages before production. Interstitial/rewarded IDs
-are unchanged and still test units. Supplying a banner unit alone is NOT
-production sign-off: account setup, native QA and store/privacy checks remain.
+```powershell
+flutter build appbundle --release --dart-define-from-file=admob.android.json
+```
+
+The App ID uses `~` and ad unit IDs use `/`. Supplying all four IDs enables all
+three formats on Android release builds. Use `--dart-define=ADS_ENABLED=false`
+to turn them off or explicitly set `ADS_ENABLED=true` to require an ads-enabled
+release. A build with fewer than four IDs and no explicit flag stays ad-free.
+For an ads-enabled release, Gradle rejects missing or malformed IDs, Google's
+sample publisher, and repeated ad unit IDs. Set up UMP messages for this App ID and
+register physical QA devices as test devices before requesting ads with your own
+ad units. Confirm the release AAB opens on Android before testing each ad
+placement and its fallback when an ad is unavailable.
 
 ## Analytics
 

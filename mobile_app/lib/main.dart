@@ -66,7 +66,7 @@ Future<void> main() async {
   // Optional telemetry must not extend the startup ritual or hold Home back.
   // The consent control is disabled until this background load settles.
   unawaited(analytics.ensureLoaded());
-  const adsEnabled = AdConstants.adsEnabled;
+  final adsEnabled = AdConstants.adsEnabled;
   const privacyPolicyUrl = String.fromEnvironment('PRIVACY_POLICY_URL');
   final AdService adService = adsEnabled
       ? AdMobService(analytics: analytics)

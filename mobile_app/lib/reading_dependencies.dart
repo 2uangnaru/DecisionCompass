@@ -62,8 +62,8 @@ class ReadingDependencies {
   final AdService adService;
 
   /// Whether ad-gated unlocks and rewarded prompts are active in this build.
-  /// Production defaults to `false` until `--dart-define=ADS_ENABLED=true` is
-  /// supplied; tests default to `true` to keep exercising ad flows.
+  /// Android release uses the configured AdMob IDs or the explicit
+  /// `ADS_ENABLED` flag. Tests default to `true` to exercise ad flows.
   final bool adsEnabled;
 
   /// Whether AstraCue Plus / VIP UI and billing are active in this build.

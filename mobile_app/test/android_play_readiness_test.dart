@@ -37,7 +37,7 @@ void main() {
     safetyAcknowledged: true,
   );
 
-  test('AdConstants disables ads by default when ADS_ENABLED is omitted', () {
+  test('AdConstants disables ads in a test build without an explicit flag', () {
     expect(AdConstants.adsEnabled, isFalse);
     expect(AdConstants.realAndroidInterstitialUnitId, isEmpty);
     expect(AdConstants.realAndroidRewardedUnitId, isEmpty);

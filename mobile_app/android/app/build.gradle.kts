@@ -25,10 +25,18 @@ val decodedDartDefines: Map<String, String> = (project.findProperty("dart-define
     ?: emptyMap()
 
 val analyticsRequested = decodedDartDefines["FIREBASE_ANALYTICS_ENABLED"] == "true"
-val adsRequested = decodedDartDefines["ADS_ENABLED"] == "true"
+val adUnitKeys = listOf(
+    "ADMOB_ANDROID_BANNER_UNIT_ID",
+    "ADMOB_ANDROID_INTERSTITIAL_UNIT_ID",
+    "ADMOB_ANDROID_REWARDED_UNIT_ID",
+)
+val admobAppIdKey = "ADMOB_ANDROID_APP_ID"
+val androidAdIdKeys = listOf(admobAppIdKey) + adUnitKeys
+val adsRequested = decodedDartDefines["ADS_ENABLED"]?.let { it == "true" }
+    ?: androidAdIdKeys.all { !decodedDartDefines[it].isNullOrEmpty() }
 val plusRequested = decodedDartDefines["PLUS_ENABLED"] == "true"
 val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
-val admobAppId = decodedDartDefines["ADMOB_ANDROID_APP_ID"]
+val admobAppId = decodedDartDefines[admobAppIdKey]
     ?.takeIf { it.isNotBlank() }
     ?: testAdmobAppId
 val customApplicationId = decodedDartDefines["ANDROID_APPLICATION_ID"]
@@ -41,14 +49,24 @@ if (keystorePropertiesFile.exists()) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
 
-if (adsRequested && admobAppId == testAdmobAppId) {
-    val hasReleaseTask = gradle.startParameter.taskNames.any {
-        it.contains("Release", ignoreCase = true)
+val hasReleaseTask = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+}
+if (adsRequested && hasReleaseTask) {
+    val samplePublisherId = "ca-app-pub-3940256099942544"
+    val appIdPattern = Regex("""ca-app-pub-\d+~\d+""")
+    val adUnitIdPattern = Regex("""ca-app-pub-\d+/\d+""")
+    for (key in androidAdIdKeys) {
+        val id = decodedDartDefines[key].orEmpty()
+        val pattern = if (key == admobAppIdKey) appIdPattern else adUnitIdPattern
+        val publisher = id.substringBefore('~').substringBefore('/')
+        if (!pattern.matches(id) || publisher == samplePublisherId) {
+            throw GradleException("An Android release with ads enabled requires a production $key.")
+        }
     }
-    if (hasReleaseTask) {
-        throw GradleException(
-            "ADS_ENABLED=true in a release build requires --dart-define=ADMOB_ANDROID_APP_ID=<production_app_id>."
-        )
+    val distinctAdUnitIds = adUnitKeys.map { decodedDartDefines.getValue(it) }.toSet()
+    if (distinctAdUnitIds.size != adUnitKeys.size) {
+        throw GradleException("Use a separate Android AdMob ad unit ID for each ad format.")
     }
 }
 
