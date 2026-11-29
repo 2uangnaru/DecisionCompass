@@ -1367,56 +1367,64 @@ class _RitualPageState extends State<RitualPage>
     return Column(
       key: const Key('ritual_macro_period_selector'),
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Container(
-                height: 1,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      CompassColors.gold.withValues(alpha: 0.0),
-                      CompassColors.gold.withValues(alpha: 0.40),
-                    ],
+        Opacity(
+          opacity: widget.dependencies.canViewLongTerm ? 1.0 : 0.60,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      height: 1,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            CompassColors.gold.withValues(alpha: 0.0),
+                            CompassColors.gold.withValues(alpha: 0.35),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                '✦ ${l10n.periodLongTermLabel}',
-                style: TextStyle(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: trackingFor(context, 1.1),
-                  color: CompassColors.gold.withValues(alpha: 0.90),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Container(
-                height: 1,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      CompassColors.gold.withValues(alpha: 0.40),
-                      CompassColors.gold.withValues(alpha: 0.0),
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      '✦ ${l10n.periodLongTermLabel}',
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: trackingFor(context, 1.1),
+                        color: CompassColors.gold.withValues(alpha: 0.90),
+                      ),
+                    ),
                   ),
-                ),
+                  Expanded(
+                    child: Container(
+                      height: 1,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            CompassColors.gold.withValues(alpha: 0.35),
+                            CompassColors.gold.withValues(alpha: 0.0),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 9),
-        Row(
-          children: [
-            for (var i = 0; i < TimePeriod.macroValues.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              Expanded(child: _macroChip(l10n, TimePeriod.macroValues[i])),
+              const SizedBox(height: 9),
+              Row(
+                children: [
+                  for (var i = 0; i < TimePeriod.macroValues.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    Expanded(child: _macroChip(l10n, TimePeriod.macroValues[i])),
+                  ],
+                ],
+              ),
             ],
-          ],
+          ),
         ),
       ],
     );
@@ -1430,19 +1438,19 @@ class _RitualPageState extends State<RitualPage>
     final borderColor = selected
         ? CompassColors.gold
         : tierLocked
-        ? CompassColors.gold.withValues(alpha: 0.45)
+        ? CompassColors.gold.withValues(alpha: 0.35)
         : CompassColors.line;
 
     final bgColor = selected
         ? const Color(0xFF3A2A10)
         : tierLocked
-        ? const Color(0xFF221A0E).withValues(alpha: 0.85)
+        ? const Color(0xFF181512).withValues(alpha: 0.70)
         : Colors.white.withValues(alpha: 0.05);
 
     final textColor = selected
         ? Colors.white
         : tierLocked
-        ? const Color(0xFFF3DDA2)
+        ? const Color(0xFFDFD0AB)
         : CompassColors.text;
 
     return Stack(
@@ -1464,13 +1472,13 @@ class _RitualPageState extends State<RitualPage>
             borderRadius: BorderRadius.circular(12),
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7.5),
               decoration: BoxDecoration(
                 color: bgColor,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: borderColor,
-                  width: selected ? 1.35 : 0.95,
+                  width: selected ? 1.35 : 0.90,
                 ),
                 boxShadow: selected
                     ? [
@@ -1488,7 +1496,7 @@ class _RitualPageState extends State<RitualPage>
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: tierLocked ? FontWeight.w600 : FontWeight.w700,
                     color: textColor,
                   ),
                 ),
@@ -1504,10 +1512,10 @@ class _RitualPageState extends State<RitualPage>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF3A280E),
+                  color: const Color(0xFF1A1610),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: CompassColors.gold.withValues(alpha: 0.90),
+                    color: CompassColors.gold.withValues(alpha: 0.55),
                     width: 0.75,
                   ),
                 ),
@@ -1515,9 +1523,9 @@ class _RitualPageState extends State<RitualPage>
                   '✦ PLUS',
                   style: TextStyle(
                     fontSize: 7.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
                     letterSpacing: 0.3,
-                    color: Color(0xFFFFE8A3),
+                    color: Color(0xFFF2DAA0),
                     height: 1.1,
                   ),
                 ),
