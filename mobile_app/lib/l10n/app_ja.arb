@@ -394,8 +394,8 @@
   "periodQuarter": "四半期",
   "periodYear": "今年",
   "periodLongTermLabel": "長期",
-  "luckyTimesWeek": "今週の好調な日",
-  "luckyTimesMonth": "今月の好調な期間",
-  "luckyTimesQuarter": "今四半期の好機",
-  "luckyTimesYear": "今年の好調な月"
+  "luckyTimesWeek": "好調な日",
+  "luckyTimesMonth": "好調な期間",
+  "luckyTimesQuarter": "四半期の好機",
+  "luckyTimesYear": "好調な月"
 }

@@ -394,8 +394,8 @@
   "periodQuarter": "Quý",
   "periodYear": "Năm",
   "periodLongTermLabel": "DÀI HẠN",
-  "luckyTimesWeek": "Những ngày vượng nhất tuần này",
-  "luckyTimesMonth": "Giai đoạn vượng nhất tháng này",
-  "luckyTimesQuarter": "Nhịp vượng nhất quý này",
-  "luckyTimesYear": "Những tháng đỉnh cao năm nay"
+  "luckyTimesWeek": "Ngày vượng nhất",
+  "luckyTimesMonth": "Giai đoạn vượng nhất",
+  "luckyTimesQuarter": "Nhịp vượng nhất quý",
+  "luckyTimesYear": "Tháng vượng nhất năm"
 }

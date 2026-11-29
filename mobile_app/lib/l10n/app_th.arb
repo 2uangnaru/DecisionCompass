@@ -394,8 +394,8 @@
   "periodQuarter": "ไตรมาส",
   "periodYear": "ปี",
   "periodLongTermLabel": "ระยะยาว",
-  "luckyTimesWeek": "วันที่โดดเด่นที่สุดในสัปดาห์นี้",
-  "luckyTimesMonth": "ช่วงเวลาที่โดดเด่นที่สุดในเดือนนี้",
-  "luckyTimesQuarter": "ช่วงเด่นที่สุดในไตรมาสนี้",
-  "luckyTimesYear": "เดือนที่โดดเด่นที่สุดในปีนี้"
+  "luckyTimesWeek": "วันที่โดดเด่นที่สุด",
+  "luckyTimesMonth": "ช่วงเวลาที่โดดเด่นที่สุด",
+  "luckyTimesQuarter": "ช่วงเด่นประจำไตรมาส",
+  "luckyTimesYear": "เดือนที่โดดเด่นที่สุด"
 }

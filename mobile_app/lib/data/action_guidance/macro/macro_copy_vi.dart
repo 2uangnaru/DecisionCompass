@@ -4,22 +4,23 @@ import '../cosmic_headline_composer.dart';
 import '../cosmic_time_anchor.dart';
 import 'macro_copy_types.dart';
 
-/// Handcrafted Vietnamese VIP Macro Copy Pack (`week`, `month`, `quarter`, `year`).
+/// Crisp, punchy, chart-grounded Vietnamese VIP Macro Copy Pack
+/// (`week`, `month`, `quarter`, `year`).
 ///
-/// Synthesizes real BaZi (Thập Thần, Địa Chi, Lưu Niên/Lưu Nguyệt/Đại Vận),
-/// Zi Wei (Tứ Hóa tại cung mục tiêu), Numerology personal cycles, and
-/// sub-window trajectory curves with zero intraday leakage and zero collisions.
+/// Designed for mobile scannability (~3–4 lines per card): cuts filler prose,
+/// names the exact BaZi / Zi Wei / Cycle leverage & trap directly, and connects
+/// cleanly into the upcoming peak windows below.
 class MacroCopyVi extends MacroCopyPack {
   const MacroCopyVi();
 
   @override
   AppLocale get locale => AppLocale.vietnamese;
 
-  String _seasonLabel(int seasonIndex) => switch (seasonIndex % 4) {
-    0 => 'tiết khí mùa Xuân đang khơi mầm',
-    1 => 'tiết khí mùa Hạ đang mở thế vượng',
-    2 => 'tiết khí mùa Thu đang thu liễm và sàng lọc',
-    _ => 'tiết khí mùa Đông đang lắng sâu tích trữ',
+  String _seasonShort(int idx) => switch (idx % 4) {
+    0 => 'tiết Xuân',
+    1 => 'tiết Hạ',
+    2 => 'tiết Thu',
+    _ => 'tiết Đông',
   };
 
   @override
@@ -27,59 +28,51 @@ class MacroCopyVi extends MacroCopyPack {
     required CosmicTimeAnchor anchor,
     required MacroProfile profile,
   }) {
-    final pfx = switch (anchor.period) {
-      TimePeriod.week => 'Trong nhịp tuần này',
-      TimePeriod.month => 'Trong chu kỳ tháng này',
-      TimePeriod.quarter => 'Xuyên suốt quý này',
-      TimePeriod.year => 'Trong đại cục năm nay',
-      _ => 'Trong chu kỳ hiện tại',
-    };
-
-    final transit = switch (anchor.period) {
+    final head = switch (anchor.period) {
       TimePeriod.week => anchor.dayText != null
-          ? 'khởi nhịp từ khí ngày ${anchor.dayText}'
-          : 'theo dòng chuyển động tuần',
+          ? 'Tuần này khởi từ ngày ${anchor.dayText}'
+          : 'Tuần này',
       TimePeriod.month => anchor.monthText != null
-          ? 'dưới nguyệt lệnh ${anchor.monthText}'
-          : 'dưới nguyệt lệnh hiện hành',
+          ? 'Tháng ${anchor.monthText} này'
+          : 'Tháng này',
       TimePeriod.quarter => anchor.monthText != null
-          ? 'giữa ${_seasonLabel(profile.seasonIndex)} qua tháng ${anchor.monthText}'
-          : 'giữa ${_seasonLabel(profile.seasonIndex)}',
+          ? 'Quý này vào ${_seasonShort(profile.seasonIndex)} tháng ${anchor.monthText}'
+          : 'Quý này vào ${_seasonShort(profile.seasonIndex)}',
       TimePeriod.year => () {
           final yr = anchor.yearText != null
-              ? 'dưới lưu niên ${anchor.yearText}'
-              : 'trong lưu niên hiện hành';
-          final hasDecade = profile.decadePillar != null &&
+              ? 'Lưu niên ${anchor.yearText}'
+              : 'Năm nay';
+          final hasDec = profile.decadePillar != null &&
               profile.decadePillar!.isNotEmpty;
-          return hasDecade ? '$yr kết hợp mạch đại vận đang hành' : yr;
+          return hasDec ? '$yr nối nhịp đại vận' : yr;
         }(),
-      _ => 'theo chu kỳ thời vận',
+      _ => 'Chu kỳ này',
     };
 
     final cat = switch (anchor.category) {
-      ReadingCategory.career => 'xét trên lộ trình sự nghiệp',
-      ReadingCategory.love => 'xét về chiều sâu tình cảm',
-      ReadingCategory.money => 'về mặt hoạch định nguồn lực',
-      ReadingCategory.study => 'trên chặng đường học hỏi và trau dồi',
-      ReadingCategory.friends => 'trong mạng lưới giao hảo và đồng hành',
-      ReadingCategory.general => 'đối với bức tranh tổng thể',
-      ReadingCategory.other => 'trước trăn trở bạn đang đặt ra',
+      ReadingCategory.career => 'về công việc',
+      ReadingCategory.love => 'về tình cảm',
+      ReadingCategory.money => 'về nguồn lực',
+      ReadingCategory.study => 'về học tập',
+      ReadingCategory.friends => 'về quan hệ',
+      ReadingCategory.general => 'xét tổng cục',
+      ReadingCategory.other => 'với câu hỏi này',
     };
 
     final elem = anchor.elementText;
-    final interaction = switch (anchor.lean) {
+    final tone = switch (anchor.lean) {
       CosmicLean.first => elem != null
-          ? 'mạch thời vận đang tạo lực nâng đỡ rõ nét cho bản mệnh $elem của bạn'
-          : 'mạch thời vận đang mở ra thế nâng đỡ rõ nét cho hướng đi của bạn',
+          ? 'bản mệnh $elem gặp thế vận mở cửa khá rõ'
+          : 'thế vận đang mở cửa khá rõ',
       CosmicLean.second => elem != null
-          ? 'khí vận thiên về rèn độ vững cho bản mệnh $elem và ưu tiên sự chừng mực'
-          : 'khí vận thiên về rèn độ vững và ưu tiên sự chọn lọc chừng mực',
+          ? 'khí vận nhắc bản mệnh $elem nên giữ thế thủ chắc'
+          : 'khí vận nhắc bạn ưu tiên thế thủ chắc',
       CosmicLean.balanced => elem != null
-          ? 'thời vận và bản mệnh $elem đang đứng ở điểm giao thoa cần sự điềm tĩnh định vị'
-          : 'các dòng khí đang đứng ở điểm giao thoa cần sự điềm tĩnh định vị',
+          ? 'bản mệnh $elem đứng ngay điểm cân bằng nhạy cảm'
+          : 'cục diện đứng ngay điểm cân bằng nhạy cảm',
     };
 
-    return '$pfx $transit, $cat, $interaction.';
+    return '$head, $cat, $tone.';
   }
 
   @override
@@ -89,80 +82,44 @@ class MacroCopyVi extends MacroCopyPack {
     required ReadingCategory category,
     required int variant,
   }) {
-    final godPart = switch (profile.dominantTenGod) {
-      'wealth' => switch (anchor.period) {
-        TimePeriod.week => 'Bát Tự tuần này khơi rõ khí Tài Tinh thiên về hiệu quả thực tế',
-        TimePeriod.month => 'Tháng này mạch Tài Tinh nổi trội giúp khả năng xoay chuyển nguồn lực sắc bén hơn',
-        TimePeriod.quarter => 'Quý này khí Tài Tinh dẫn nhịp, hướng tâm trí bạn tới những kết quả đo lường được',
-        _ => 'Lưu niên năm nay làm nổi bật trục Tài Tinh, mở ra bài toán quản trị và tăng trưởng thực chất',
-      },
-      'authority' => switch (anchor.period) {
-        TimePeriod.week => 'Bát Tự tuần này mang sắc thái Quan Sát đòi hỏi kỷ luật và trách nhiệm rõ ràng',
-        TimePeriod.month => 'Tháng này khí Quan Sát tác động mạnh, vừa mở vị thế mới vừa thử thách bản lĩnh chịu áp lực',
-        TimePeriod.quarter => 'Quý này mạch Quan Sát đặt bạn vào tâm điểm của quy chuẩn, trật tự và sự khẳng định vai trò',
-        _ => 'Lưu niên năm nay kích hoạt rõ trục Quan Sát, đánh thức khát vọng định vị vị thế đi kèm trọng trách lớn',
-      },
-      'output' => switch (anchor.period) {
-        TimePeriod.week => 'Bát Tự tuần này vượng khí Thực Thương khơi mở sức sáng tạo và nhu cầu thể hiện',
-        TimePeriod.month => 'Tháng này mạch Thực Thương dồi dào giúp ý tưởng mới tuôn chảy và dễ tạo dấu ấn cá nhân',
-        TimePeriod.quarter => 'Quý này khí Thực Thương thúc đẩy đổi mới phương pháp và tháo bỏ những khuôn mẫu cũ kỹ',
-        _ => 'Lưu niên năm nay đề cao năng lượng Thực Thương, khuyến khích bạn bứt khỏi lối mòn bằng năng lực riêng',
-      },
-      'resource' => switch (anchor.period) {
-        TimePeriod.week => 'Bát Tự tuần này nhận khí Ấn Tinh êm ấm thiên về lắng nghe, học hỏi và bồi đắp nền',
-        TimePeriod.month => 'Tháng này mạch Ấn Tinh nâng đỡ chiều sâu tư duy và khả năng nhận sự chỉ dẫn quý giá',
-        TimePeriod.quarter => 'Quý này khí Ấn Tinh nuôi dưỡng nội lực, tạo điều kiện củng cố kiến thức và chỗ dựa tinh thần',
-        _ => 'Lưu niên năm nay đặt trọng tâm vào trục Ấn Tinh, thiên về tích lũy chiều sâu và hoàn thiện nền tảng dài lâu',
-      },
-      _ => switch (anchor.period) {
-        TimePeriod.week => 'Bát Tự tuần này nổi khí Tỷ Kiếp nhấn mạnh sự phối hợp ngang hàng và ranh giới cá nhân',
-        TimePeriod.month => 'Tháng này mạch Tỷ Kiếp vừa mở rộng kết nối đồng hành vừa nhắc bạn giữ vững chính kiến giữa cạnh tranh',
-        TimePeriod.quarter => 'Quý này khí Tỷ Kiếp đưa yếu tố tập thể và phân chia vai trò trở thành phép thử quan trọng',
-        _ => 'Lưu niên năm nay xoay quanh trục Tỷ Kiếp, đòi hỏi sự tỉnh táo khi hợp lực để tránh phân tán công sức',
-      },
+    final god = switch (profile.dominantTenGod) {
+      'wealth' => 'Mạch Tài Tinh đẩy mọi thứ về hiệu quả thực tế',
+      'authority' => 'Khí Quan Sát đặt bạn vào thế gánh vác và định vị vai trò',
+      'output' => 'Khí Thực Thương bật mạnh sức sáng tạo và nhu cầu bứt lối cũ',
+      'resource' => 'Mạch Ấn Tinh thiên về tích lũy sâu và dễ gặp người chỉ đường',
+      _ => 'Khí Tỷ Kiếp nhấn mạnh chuyện hợp lực đi kèm giữ ranh giới rõ',
     };
 
-    final mutagenPart = switch (profile.ziWeiPattern) {
-      'triad_auspicious' =>
-        'đặc biệt cung chủ quản hội tụ thế Tam Kỳ Gia Hội (Lộc Quyền Khoa tương phùng) mở ra độ hanh thông hiếm gặp',
-      'double_lu' =>
-        'đặc biệt cung chủ quản đón Song Lộc trùng phùng nuôi dưỡng mạnh nguồn lực và cơ hội',
-      'double_ji' =>
-        'nhưng thế Song Kỵ điệp chiếu tại cung liên quan cũng cảnh báo cần thận trọng gỡ nút thắt gốc trước khi mở rộng',
-      'flying_lu' =>
-        'kèm mạch Phi Hóa Lộc hướng thẳng về cung chủ quản khơi thông dòng cơ hội chủ động',
-      'flying_ji' =>
-        'nhưng tia Phi Hóa Kỵ chạm cung liên quan nhắc bạn kiểm soát chặt các chi tiết ngầm dễ gây hụt nhịp',
+    final mut = switch (profile.ziWeiPattern) {
+      'triad_auspicious' => 'cung chủ quản đón Tam Kỳ Gia Hội cực sáng',
+      'double_lu' => 'cung chủ quản gặp Song Lộc kéo cơ hội thật về gần',
+      'double_ji' => 'nhưng dấu Song Kỵ nhắc bạn coi chừng đúng chi tiết nhỏ dễ vấp',
+      'flying_lu' => 'kèm Phi Hóa Lộc khơi thông cửa mở chủ động',
+      'flying_ji' => 'nhưng tia Phi Hóa Kỵ cảnh báo điểm nghẽn ngầm cần gỡ sớm',
       _ => switch (profile.ziWeiMutagen) {
-        'lu' => 'trong khi cung chủ quản đón Hóa Lộc mở dòng sinh khí và cơ hội thuận tay',
-        'quan' => 'cộng hưởng cùng Hóa Quyền tiếp thêm thế chủ động và sức quyết đoán cầm nhịp',
-        'ke' => 'đi kèm Hóa Khoa soi sáng phương pháp, giúp mọi trao đổi thêm phần minh bạch và có quý nhân dẫn lối',
-        _ => 'nhưng dấu ấn Hóa Kỵ tại cung liên quan cũng nhắc bạn sớm tháo gỡ nút thắt ngầm thay vì bỏ qua chi tiết nhỏ',
+        'lu' => 'cung liên quan có Hóa Lộc giúp việc trôi tay hơn',
+        'quan' => 'cộng thêm Hóa Quyền trao thế chủ động cầm lái',
+        'ke' => 'đi kèm Hóa Khoa giúp chuyện trao đổi sáng rõ, dễ chốt',
+        _ => 'nhưng có Hóa Kỵ nhắc phải tháo nút thắt nhỏ trước khi mở lớn',
       },
     };
 
-    final relationPart = switch (profile.baziSpecialPattern) {
-      'heaven_earth_clash' =>
-        'giữa cục diện Thiên Khắc Địa Xung báo hiệu bước ngoặt chuyển hóa lớn cần sự bản lĩnh và tỉnh táo cao độ.',
-      'decade_year_clash' =>
-        'trong thế Tuế Vận tương xung tạo sức ép đổi mới khiến lối đi cũ khó giữ nguyên như trước.',
-      'three_harmony' =>
-        'được thế Tam Hợp cục nâng đỡ giúp các nguồn lực bên ngoài dễ quy tụ về cùng một hướng.',
-      'decade_year_sync' =>
-        'nhờ nhịp Tuế Vận tương hợp khuếch đại rõ nét những gì bạn kiên trì theo đuổi.',
-      'thai_tue' =>
-        'trước nhịp Thái Tuế chuyển vận nhắc bạn ưu tiên sự điềm tĩnh, chắc chắn và tránh nóng vội.',
-      'void_branch' =>
-        'chạm khoảng lặng Tuần Không nên thành quả bề ngoài đến chậm hơn nhưng lại rất tốt cho việc rà soát chiều sâu.',
+    final rel = switch (profile.baziSpecialPattern) {
+      'heaven_earth_clash' => '— thêm Thiên Khắc Địa Xung nên bắt buộc phải linh hoạt.',
+      'decade_year_clash' => '— thế Tuế Vận tương xung buộc bạn đổi cách làm cũ.',
+      'three_harmony' => '— được Tam Hợp nâng nên dễ gom lực bên ngoài.',
+      'decade_year_sync' => '— nhịp Tuế Vận tương hợp khuếch đại rõ đà bạn chọn.',
+      'thai_tue' => '— gặp nhịp Thái Tuế nên càng điềm tĩnh càng thắng.',
+      'void_branch' => '— chạm Tuần Không nên kết quả chín chậm mà chắc.',
       _ => switch (profile.branchRelation) {
-        'combination' => 'nhờ địa chi tương hợp giữ cho dòng vận chuyển hóa khá êm.',
-        'clash' => 'trước nhịp địa chi xung động báo hiệu những bước ngoặt cần linh hoạt thích ứng.',
-        'friction' => 'dù vẫn có vài điểm ma sát ngầm đòi hỏi sự mềm mỏng trong ứng xử.',
-        _ => 'trên nền địa chi bình hòa tạo khoảng lặng để bạn chủ động điều tiết.',
+        'combination' => '— địa chi tương hợp giữ nhịp chạy êm.',
+        'clash' => '— địa chi xung động báo hiệu bước ngoặt cần xoay nhanh.',
+        'friction' => '— còn chút ma sát ngầm cần mềm mỏng xử lý.',
+        _ => '— nền khí ổn định để bạn tự cầm nhịp.',
       },
     };
 
-    return '$godPart, $mutagenPart, $relationPart';
+    return '$god, $mut $rel';
   }
 
   @override
@@ -173,31 +130,31 @@ class MacroCopyVi extends MacroCopyPack {
     required MacroProfile profile,
     required int variant,
   }) {
-    final tensionPhrase = switch (profile.tensionState) {
-      'steady_tail' => 'Nền tảng hỗ trợ khá êm và ít lực cản bất ngờ',
-      'opportunity_wave' => 'Cơ hội mở rộng đi song hành với nhịp biến động mạnh',
-      'quiet_build' => 'Bề mặt tình hình đang lắng nhịp để chờ độ chín sâu hơn',
-      _ => 'Lực cản ngoại cảnh và độ nhiễu đang hiện diện khá rõ',
+    final tension = switch (profile.tensionState) {
+      'steady_tail' => 'Đà thuận khá sạch, ít lực cản',
+      'opportunity_wave' => 'Cơ hội lớn nhưng sóng cũng mạnh',
+      'quiet_build' => 'Bên ngoài còn trầm để chờ độ chín',
+      _ => 'Ngoại cảnh đang nhiều nhiễu và áp lực',
     };
 
-    final strategy = _modeHorizonCore(period, mode, lean);
+    final core = _modeHorizonCore(period, mode, lean);
     final bridge = (lean == CosmicLean.first &&
             (profile.tensionState == 'high_friction' ||
                 profile.tensionState == 'quiet_build'))
         ? '; tuy vậy, '
         : (lean == CosmicLean.second && profile.tensionState == 'steady_tail')
         ? '; dù vậy, '
-        : '; ';
-    return '$tensionPhrase$bridge$strategy.';
+        : ' — ';
+    return '$tension$bridge$core.';
   }
 
   String _modeHorizonCore(TimePeriod period, DecisionMode mode, CosmicLean lean) {
     if (lean == CosmicLean.balanced || mode.legacy) {
       return switch (period) {
-        TimePeriod.week => 'cán cân tuần này ở thế ngang sức nên hãy giữ lịch trình linh hoạt và chỉ chốt phần đã chắc tay',
-        TimePeriod.month => 'hai chiều lựa chọn trong tháng đang tương đương nhau, phù hợp để thử nghiệm quy mô nhỏ trước khi định đoạt',
-        TimePeriod.quarter => 'cục diện quý này ở trạng thái chuyển giao cân bằng, ưu tiên giữ biên độ an toàn thay vì dồn toàn lực một phía',
-        _ => 'đại cục năm nay ở thế quân bình đối trọng, cho phép bạn chủ động chọn nhịp độ vừa sức thay vì chạy theo cực đoan',
+        TimePeriod.week => 'tuần này ngang kèo, chỉ nên chốt phần chắc tay',
+        TimePeriod.month => 'tháng này chưa lệch hẳn, nên chạy thử nhỏ trước khi quyết lớn',
+        TimePeriod.quarter => 'quý này ở thế bản lề, giữ đường lui vẫn hơn tất tay',
+        _ => 'năm nay cân hai chiều, đi đều sức sẽ bền hơn chạy cực đoan',
       };
     }
 
@@ -206,122 +163,122 @@ class MacroCopyVi extends MacroCopyPack {
     return switch (mode) {
       DecisionMode.yesNo => first
           ? switch (h) {
-              'week' => 'cán cân tuần nghiêng về phương án đồng thuận và mở nhịp triển khai ngay những bước đầu tiên',
-              'month' => 'tổng cục tháng ủng hộ sự gật đầu có chuẩn bị để tận dụng trọn vẹn chu kỳ thuận lợi này',
-              'quarter' => 'tầm nhìn quý mở rộng cánh cửa đón nhận, thích hợp để bạn xác lập mục tiêu mới và bắt đầu gieo hạt',
-              _ => 'bức tranh cả năm nghiêng rõ về sự đón nhận chủ động, mở ra chương phát triển đáng giá nếu bạn giữ đúng kỷ luật',
+              'week' => 'tuần này nên gật đầu và mở ngay bước đầu tiên',
+              'month' => 'tháng này đủ điều kiện để đồng thuận và triển khai gọn',
+              'quarter' => 'quý này cửa mở rõ để đón nhận và dựng lộ trình mới',
+              _ => 'cả năm nghiêng hẳn về sự đón nhận chủ động nếu bạn giữ kỷ luật',
             }
           : switch (h) {
-              'week' => 'cán cân tuần khuyên bạn khéo léo từ chối các đề nghị vội để bảo toàn sự tập trung cho việc lõi',
-              'month' => 'tổng cục tháng cho thấy chưa nên gật đầu mở rộng ngay, tạm khép lại lời mời thiếu chắc chắn sẽ an toàn hơn',
-              'quarter' => 'tầm nhìn quý ưu tiên thế phòng thủ chọn lọc, nói không với những hạng mục chưa rõ nền tảng giúp bạn giữ vững nguồn lực',
-              _ => 'bức tranh cả năm nhắc bạn giữ ranh giới chặt chẽ, ưu tiên bảo toàn thành quả và sàng lọc kỹ thay vì ôm thêm cam kết mới',
+              'week' => 'tuần này nên từ chối các kèo vội để giữ sức cho việc lõi',
+              'month' => 'tháng này chưa nên gật đầu sớm khi điều khoản còn mờ',
+              'quarter' => 'quý này nên nói không với việc dàn trải để bảo toàn lực',
+              _ => 'năm nay giữ ranh giới chặt mới bảo vệ được thành quả dài hạn',
             },
       DecisionMode.actWait => first
           ? switch (h) {
-              'week' => 'nhịp tuần ủng hộ sự chủ động ra tay sớm để tạo đà thông suốt cho các đầu việc then chốt',
-              'month' => 'chu kỳ tháng khuyến khích biến kế hoạch thành bước đi cụ thể theo từng tuần thay vì chỉ dừng ở bàn giấy',
-              'quarter' => 'giai đoạn quý là thời điểm đẹp để khởi động lộ trình mới và tạo dấu ấn thực tế qua từng mốc kiểm chứng',
-              _ => 'vận trình năm ủng hộ tinh thần tiên phong có lộ trình, chuyển hóa sự chuẩn bị lâu nay thành bước ngoặt rõ rệt',
+              'week' => 'ra tay sớm trong tuần sẽ giành thế chủ động ngay',
+              'month' => 'biến kế hoạch thành hành động từng tuần sẽ tạo đà rất nhanh',
+              'quarter' => 'đây là quý đẹp để khởi động mạnh thay vì bàn tính mãi',
+              _ => 'năm nay thưởng lớn cho người dám bước trước có lộ trình',
             }
           : switch (h) {
-              'week' => 'nhịp tuần hợp với việc quan sát, rà lại chi tiết và chờ thời điểm thuận tay hơn trong tuần trước khi chốt hạ',
-              'month' => 'chu kỳ tháng khuyên bạn ưu tiên tích lũy, hoàn thiện khâu hậu phương và giữ sức cho những nhịp sáng hơn sắp tới',
-              'quarter' => 'giai đoạn quý đóng vai trò bản lề củng cố nội lực; chậm lại có chủ đích giúp bạn tránh tiêu hao vì bước đi non chín',
-              _ => 'vận trình năm mang tính dưỡng sức và chuẩn bị chiến lược sâu, giữ thế phòng thủ chủ động sẽ mở ra bệ phóng vững hơn về sau',
+              'week' => 'tuần này nên rà kỹ và đợi nhịp đẹp hơn hãy chốt',
+              'month' => 'tháng này hợp chuẩn bị hậu phương hơn là bung sức vội',
+              'quarter' => 'quý này là chặng dưỡng lực — chậm một nhịp để tránh hao tổn',
+              _ => 'năm nay ưu tiên xây nền sâu, chỉ tung đòn vào đúng điểm chín',
             },
       DecisionMode.advanceRetreat => first
           ? switch (h) {
-              'week' => 'đà tuần thuận để bạn chủ động tiến thêm một nấc trong tiến độ và mở rộng phạm vi ảnh hưởng',
-              'month' => 'thế vận tháng nâng đỡ bước tiến chắc chắn, giúp bạn từng bước khẳng định năng lực qua kết quả cụ thể',
-              'quarter' => 'cục diện quý mở đường cho chiến lược tăng tốc có kiểm soát nhằm mở rộng vị thế bền vững',
-              _ => 'đại vận năm ủng hộ bước tiến dài hơi, khuyến khích bạn nâng chuẩn mực và vươn tới tầm vóc lớn hơn',
+              'week' => 'đà tuần thuận để đẩy tiến độ lên thêm một nấc',
+              'month' => 'tháng này hợp tiến thẳng và khẳng định dấu ấn cụ thể',
+              'quarter' => 'quý này mở đường để tăng tốc có kiểm soát và mở rộng vị thế',
+              _ => 'năm nay ủng hộ bước tiến dài hơi để nâng hẳn tầm vóc',
             }
           : switch (h) {
-              'week' => 'khí tuần khuyên nên chủ động thu gọn phạm vi, lùi một nhịp để xử lý gọn các tồn đọng trước mắt',
-              'month' => 'thế vận tháng ưu tiên bước lùi chiến thuật nhằm giảm tải áp lực và gia cố lại phòng tuyến cốt lõi',
-              'quarter' => 'cục diện quý thích hợp để tái cơ cấu, cắt bớt mũi nhọn kém hiệu quả và bảo toàn sức bền đường dài',
-              _ => 'đại vận năm đề cao nghệ thuật thu mình củng cố gốc rễ, giữ vững thành quả sẵn có thay vì lao vào cuộc đua tốn sức',
+              'week' => 'tuần này nên thu gọn đầu việc, dọn sạch tồn đọng trước',
+              'month' => 'tháng này lùi một bước để giảm tải sẽ giữ chắc thế cờ',
+              'quarter' => 'quý này hợp cắt bỏ mũi nhọn yếu để giữ sức đường dài',
+              _ => 'năm nay thu quân củng cố gốc rễ mới giữ trọn thành quả',
             },
       DecisionMode.stayGo => first
           ? switch (h) {
-              'week' => 'vị trí hiện tại trong tuần vẫn đang là điểm tựa ổn định để bạn hoàn thiện tốt phần việc dang dở',
-              'month' => 'bối cảnh tháng ủng hộ sự gắn bó bền bỉ, khai thác sâu hơn những giá trị sẵn có thay vì xáo trộn vội vàng',
-              'quarter' => 'giai đoạn quý cho thấy mảnh đất hiện tại vẫn còn dư địa tăng trưởng nếu bạn kiên nhẫn đào sâu thêm một tầng',
-              _ => 'trục vận năm nghiêng về việc bám rễ sâu và nâng tầm ngay tại nền tảng hiện hữu trước khi nghĩ tới chuyển dịch lớn',
+              'week' => 'giữ nguyên vị trí hiện tại tuần này sẽ xử lý gọn việc dở',
+              'month' => 'tháng này đào sâu chỗ đứng sẵn có lợi hơn xáo trộn vội',
+              'quarter' => 'quý này nền cũ vẫn còn dư địa tốt để bạn khai thác sâu',
+              _ => 'năm nay bám rễ chắc và nâng chuẩn tại chỗ sẽ sinh lực mạnh hơn',
             }
           : switch (h) {
-              'week' => 'nhịp tuần gợi mở sự dịch chuyển linh hoạt, mạnh dạn bước khỏi thói quen cũ đang gây trì trệ',
-              'month' => 'bối cảnh tháng thúc đẩy một sự chuyển dịch cần thiết để bạn tiếp cận không gian mới thoáng đãng và hợp nhịp hơn',
-              'quarter' => 'giai đoạn quý đánh dấu điểm chín muồi để khép lại môi trường đã chạm trần và chuẩn bị lộ trình chuyển sang chương mới',
-              _ => 'trục vận năm mở ra chu kỳ đổi mới không gian sống và phát triển, sẵn sàng dời bước có kế hoạch hướng tới chân trời rộng mở hơn',
+              'week' => 'tuần này nên đổi ngay lối mòn cũ đang làm bạn ì',
+              'month' => 'tháng này hợp dịch chuyển sang không gian thoáng và hợp nhịp hơn',
+              'quarter' => 'quý này đã chín để khép chặng cũ và mở bước chuyển mới',
+              _ => 'năm nay là chu kỳ đổi sân chơi có kế hoạch để bứt giới hạn cũ',
             },
       DecisionMode.keepLetGo => first
           ? switch (h) {
-              'week' => 'những nguyên tắc và giá trị bạn đang nắm giữ vẫn phát huy tác dụng tốt trong suốt tuần này',
-              'month' => 'chu kỳ tháng khuyến khích kiên định bảo vệ thành quả và tiếp tục chăm chút cho điều thực sự có ý nghĩa lâu dài',
-              'quarter' => 'tầm nhìn quý khẳng định giá trị bền vững của điều bạn đang gìn giữ, chưa phải lúc buông tay vì dao động ngắn hạn',
-              _ => 'vận trình năm đề cao sự thủy chung với cốt lõi, bền bỉ nuôi dưỡng nền tảng quý giá để thu hái quả ngọt theo thời gian',
+              'week' => 'điều bạn đang giữ vẫn phát huy giá trị tốt suốt tuần này',
+              'month' => 'tháng này nên giữ chặt nền tảng cốt lõi thay vì đổi ý giữa chừng',
+              'quarter' => 'quý này giá trị cũ vẫn rất đáng bảo vệ trước dao động ngắn hạn',
+              _ => 'năm nay kiên định giữ thứ cốt lõi sẽ gặt quả ngọt bền lâu',
             }
           : switch (h) {
-              'week' => 'khí tuần ủng hộ việc buông bớt những đầu việc rườm rà để giải phóng sự nhẹ nhõm cho tâm trí',
-              'month' => 'chu kỳ tháng là dịp thích hợp để sàng lọc và rời tay khỏi những ràng buộc không còn mang lại sinh khí',
-              'quarter' => 'tầm nhìn quý nhắc bạn tinh giản mạnh tay những gánh nặng cũ nhằm tạo khoảng trống cho bước chuyển mình sắp tới',
-              _ => 'vận trình năm mang sứ mệnh thanh lọc sâu sắc, nhẹ lòng khép lại chương cũ đã hoàn thành vai trò để đón nguồn lực mới',
+              'week' => 'tuần này cắt bớt việc rườm rà sẽ nhẹ đầu ngay lập tức',
+              'month' => 'tháng này nên buông dứt những ràng buộc đã hết sinh khí',
+              'quarter' => 'quý này tinh giản mạnh tay mới có chỗ cho bước bật mới',
+              _ => 'năm nay là năm thanh lọc — bỏ gánh cũ mới đón được vận mới',
             },
       DecisionMode.commitWithdraw => first
           ? switch (h) {
-              'week' => 'các tín hiệu trong tuần đủ rõ để bạn xác lập thỏa thuận minh bạch và đồng hành dứt khoát',
-              'month' => 'chu kỳ tháng tạo nền tin cậy tốt cho việc gắn bó dài hơi và thực hiện trọn vẹn các mốc cam kết chung',
-              'quarter' => 'cục diện quý nâng đỡ những liên kết chiến lược có chiều sâu, càng rõ ràng trách nhiệm càng dễ tạo đòn bẩy lớn',
-              _ => 'bức tranh năm ủng hộ sự dấn thân bền bỉ vào một định hướng xứng tầm, lấy chữ tín làm nền móng bứt phá lâu dài',
+              'week' => 'tuần này đủ rõ để chốt cam kết sòng phẳng và chạy ngay',
+              'month' => 'tháng này thuận để gắn bó dài hơi và giữ trọn chữ tín',
+              'quarter' => 'quý này hợp lập liên kết sâu, càng rõ trách nhiệm càng mạnh',
+              _ => 'năm nay dấn thân trọn vẹn vào một trục xứng tầm sẽ tạo bệ phóng lớn',
             }
           : switch (h) {
-              'week' => 'khí tuần nhắc bạn giữ khoảng cách an toàn, tránh buộc mình vào lời hứa vượt quá biên độ thực tế',
-              'month' => 'chu kỳ tháng bộc lộ vài điểm thiếu đồng bộ, chủ động rút lui sớm hoặc thu hẹp ràng buộc sẽ giúp bạn nhẹ gánh',
-              'quarter' => 'cục diện quý khuyên bạn thu hồi nguồn lực khỏi những cam kết mờ nhạt để bảo vệ quỹ thời gian cho mục tiêu xứng đáng hơn',
-              _ => 'bức tranh năm ưu tiên sự tự chủ linh hoạt, khéo léo rút khỏi các ràng buộc tiêu hao để giữ trọn quyền chủ động đường dài',
+              'week' => 'tuần này đừng vội buộc mình vào lời hứa quá sức',
+              'month' => 'tháng này nên rút sớm khỏi những thỏa thuận lệch nhịp',
+              'quarter' => 'quý này thu hồi nguồn lực khỏi cam kết mờ nhạt sẽ rất sáng suốt',
+              _ => 'năm nay giữ quyền tự chủ linh hoạt quan trọng hơn ôm ràng buộc',
             },
       DecisionMode.leftRight => first
           ? switch (h) {
-              'week' => 'nhịp tuần đề cao thái độ tĩnh tại, lắng nghe sâu và quan sát kỹ trước khi phát biểu hay phản ứng',
-              'month' => 'chu kỳ tháng nghiêng về hướng nội thu nạp, chắt lọc thông tin đa chiều để xây dựng góc nhìn sắc sảo',
-              'quarter' => 'giai đoạn quý ủng hộ chiến lược ẩn mình tích lũy, ưu tiên chất lượng chiều sâu hơn là phô trương bề nổi',
-              _ => 'vận trình năm thiên về thế âm nhu điềm tĩnh, lấy sự thấu hiểu và bền bỉ âm thầm làm nguồn sức mạnh dẫn đường',
+              'week' => 'tuần này lắng nghe và quan sát sâu lợi hơn lên tiếng vội',
+              'month' => 'tháng này thu nạp thông tin đa chiều sẽ cho bạn nước cờ sắc',
+              'quarter' => 'quý này ẩn mình tích lực sâu sẽ mạnh hơn phô trương sớm',
+              _ => 'năm nay đi bằng sự tĩnh tại và bền bỉ âm thầm là thượng sách',
             }
           : switch (h) {
-              'week' => 'nhịp tuần mở cửa cho sự chủ động lên tiếng, chia sẻ góc nhìn và dẫn dắt cuộc đối thoại tích cực',
-              'month' => 'chu kỳ tháng nâng đỡ khí thế hướng ngoại, tự tin bước ra ánh sáng để kết nối và lan tỏa dấu ấn riêng',
-              'quarter' => 'giai đoạn quý khuyến khích thái độ xông xáo thể hiện bản lĩnh, biến ý tưởng ấp ủ thành tiếng nói có trọng lượng',
-              _ => 'vận trình năm thiên về thế dương chủ động, thuận lợi để bạn khẳng định vị thế công khai và mở rộng tầm ảnh hưởng',
+              'week' => 'tuần này nên chủ động lên tiếng và dẫn nhịp trao đổi',
+              'month' => 'tháng này bước ra ánh sáng sẽ kéo cơ hội tốt về phía bạn',
+              'quarter' => 'quý này mạnh dạn thể hiện bản lĩnh sẽ tạo tiếng nói rõ rệt',
+              _ => 'năm nay là lúc bước ra sân khấu lớn và khẳng định dấu ấn riêng',
             },
       DecisionMode.reasonEmotion => first
           ? switch (h) {
-              'week' => 'nhịp tuần đòi hỏi sự tỉnh táo khách quan, bám sát dữ kiện thực tế hơn là quyết theo cảm xúc nhất thời',
-              'month' => 'chu kỳ tháng ủng hộ tư duy hệ thống và kiểm chứng rõ ràng giúp mọi quyết sách giữ vững độ chuẩn xác',
-              'quarter' => 'giai đoạn quý đặt lý trí sáng suốt lên hàng đầu, lập khung tiêu chí rạch ròi sẽ bảo vệ bạn khỏi nhiễu loạn cảm tính',
-              _ => 'trục vận năm lấy bản lĩnh phân tích sắc lạnh làm la bàn, ưu tiên hiệu quả dài hạn và cấu trúc vững vàng',
+              'week' => 'tuần này cứ bám số liệu và thực tế, đừng quyết theo cảm hứng',
+              'month' => 'tháng này giữ cái đầu lạnh và tiêu chí rõ sẽ tránh sai lầm',
+              'quarter' => 'quý này lấy logic và cấu trúc làm trục mới đi đường dài được',
+              _ => 'năm nay lý trí sắc bén là la bàn giữ bạn khỏi các bẫy cảm tính',
             }
           : switch (h) {
-              'week' => 'nhịp tuần đánh thức sự tinh nhạy của trực giác, lắng nghe cảm nhận chân thật sẽ giúp bạn chọn hướng êm lòng',
-              'month' => 'chu kỳ tháng nuôi dưỡng sự đồng cảm và kết nối sâu, những rung cảm tự nhiên đang chỉ ra điều thực sự hợp với bạn',
-              'quarter' => 'giai đoạn quý đề cao giá trị tinh thần và sự thấu hiểu con người, đừng bỏ quên tiếng nói nội tâm sau những tính toán khô cứng',
-              _ => 'trục vận năm hướng bạn về sự hòa hợp từ bên trong, chọn con đường nuôi dưỡng bình an và cảm hứng bền bỉ',
+              'week' => 'tuần này trực giác của bạn rất nhạy — hãy tin cảm nhận thật',
+              'month' => 'tháng này sự thấu hiểu và đồng cảm mở được cánh cửa lý trí không mở nổi',
+              'quarter' => 'quý này chọn hướng khiến lòng bạn thực sự thông suốt sẽ bền hơn',
+              _ => 'năm nay ưu tiên sự hòa hợp nội tâm sẽ nuôi cảm hứng đi rất xa',
             },
       DecisionMode.confrontAvoid => first
           ? switch (h) {
-              'week' => 'nhịp tuần thích hợp để mở lời thẳng thắn, tháo gỡ gọn gàng khúc mắc thay vì để kéo dài sang tuần sau',
-              'month' => 'chu kỳ tháng ủng hộ thái độ trực diện xây dựng, đối thoại minh bạch sẽ giúp khai thông điểm nghẽn tồn đọng',
-              'quarter' => 'giai đoạn quý đòi hỏi sự dũng cảm nhìn thẳng vào vấn đề gốc rễ để xử lý dứt điểm một lần cho trọn vẹn',
-              _ => 'đại cục năm khuyến khích bản lĩnh đối diện và giải quyết triệt để những nút thắt kéo dài nhằm mở đường cho chặng mới',
+              'week' => 'tuần này nên nói thẳng một lần cho gọn thay vì để treo',
+              'month' => 'tháng này đối diện trực tiếp sẽ tháo được điểm nghẽn kéo dài',
+              'quarter' => 'quý này phải xử lý tận gốc khúc mắc cũ mới mở được chặng mới',
+              _ => 'năm nay dứt khoát đối diện vấn đề lõi sẽ giải phóng toàn bộ sức bật',
             }
           : switch (h) {
-              'week' => 'nhịp tuần có vài điểm căng thẳng vụn vặt, khéo léo lùi bước tránh va chạm trực diện sẽ giữ được hòa khí',
-              'month' => 'chu kỳ tháng khuyên bạn đứng ngoài các tranh luận tiêu hao, ưu tiên giữ bình an để tập trung vào việc của mình',
-              'quarter' => 'giai đoạn quý đề cao sự mềm dẻo hóa giải, chủ động né thế đối đầu cứng nhắc giúp bảo toàn trọn vẹn nguyên khí',
-              _ => 'đại cục năm lấy nhu thắng cương làm thượng sách, giữ ranh giới điềm đạm và tránh cuốn vào xung đột không đáng có',
+              'week' => 'tuần này né va chạm vụn vặt sẽ giữ nguyên năng lượng cho việc chính',
+              'month' => 'tháng này đứng ngoài tranh cãi vô bổ là nước đi khôn ngoan',
+              'quarter' => 'quý này dùng sự mềm mỏng hóa giải sẽ thắng hơn đối đầu cứng',
+              _ => 'năm nay lấy nhu thắng cương, giữ ranh giới êm mà cực kỳ vững',
             },
-      DecisionMode.forwardBackward => 'hãy điều tiết nhịp độ tỉnh táo và bám sát các mốc thuận lợi của kỳ này',
+      DecisionMode.forwardBackward => 'giữ nhịp chắc tay và bám sát điểm rơi thuận',
     };
   }
 
@@ -331,7 +288,7 @@ class MacroCopyVi extends MacroCopyPack {
     required CosmicLean lean,
     required MacroProfile profile,
   }) {
-    final unit = switch (period) {
+    final u = switch (period) {
       TimePeriod.week => 'tuần',
       TimePeriod.month => 'tháng',
       TimePeriod.quarter => 'quý',
@@ -339,15 +296,15 @@ class MacroCopyVi extends MacroCopyPack {
     };
     return switch (profile.trajectoryShape) {
       'front_loaded' =>
-        'Đà năng lượng sáng rõ hơn ở nửa đầu $unit, thuận lợi để bạn sớm định hình mũi nhọn rồi chuyển sang giữ nhịp chắc ở nửa sau.',
+        'Đà sáng rơi vào nửa đầu $u — chốt sớm phần lõi rồi giữ nhịp ở nửa sau.',
       'back_loaded' =>
-        'Nhịp vận có xu hướng tích lũy âm thầm lúc mở đầu và bật sáng rõ rệt hơn về nửa sau $unit, nên hãy kiên nhẫn chuẩn bị cho các mốc thuận bên dưới.',
+        'Nửa đầu $u hơi chậm để gom lực, nửa sau mới bật rõ — cứ canh đúng mốc vượng bên dưới.',
       'mid_peak' =>
-        'Điểm hội tụ tốt nhất nằm ở quãng giữa $unit, thích hợp để bạn chuẩn bị kỹ ở đầu chặng, tập trung bứt phá đúng nhịp rồi rà soát gọn ở cuối chặng.',
+        'Điểm rơi đẹp nhất nằm giữa $u — chuẩn bị sớm để tung lực gọn đúng đỉnh.',
       'wave' =>
-        'Dòng khí lên xuống theo từng đợt xen kẽ suốt $unit thay vì đi thẳng một mạch, vì vậy chia nhỏ mục tiêu và bám sát các cửa sổ sáng nhất bên dưới sẽ tối ưu nhất.',
+        'Khí $u lên xuống theo từng đợt, nên chia nhỏ mục tiêu và đánh mạnh vào mốc sáng bên dưới.',
       _ =>
-        'Mạch năng lượng duy trì độ ổn định khá đều xuyên suốt $unit, rất hợp với lối đi bền bỉ, kỷ luật và tiến từng bước chắc chắn.',
+        'Nhịp $u chạy khá đều từ đầu tới cuối, càng giữ kỷ luật đều tay càng dễ thắng.',
     };
   }
 
@@ -361,82 +318,60 @@ class MacroCopyVi extends MacroCopyPack {
     required int variant,
   }) {
     final prefix = switch (period) {
-      TimePeriod.week => 'Trọng tâm tuần này: ',
-      TimePeriod.month => 'Trọng tâm tháng này: ',
-      TimePeriod.quarter => 'Trọng tâm quý này: ',
-      _ => 'Trọng tâm năm nay: ',
+      TimePeriod.week => 'Tuần này: ',
+      TimePeriod.month => 'Tháng này: ',
+      TimePeriod.quarter => 'Quý này: ',
+      _ => 'Năm nay: ',
     };
-
-    final core = _shouldDoHorizonCategory(period, category, lean);
-    final cycleNuance = _cycleExecutionNuance(
-      profile.cycleArchetype,
-      mode,
-      lean,
-      period,
-    );
-    return '$prefix$core $cycleNuance';
+    final core = _viShortDo['${period.wireValue}:${category.wireValue}:${lean.name}'] ??
+        _viShortDo['${period.wireValue}:general:${lean.name}']!;
+    final punch = _cycleModePunch(profile.cycleArchetype, mode, lean);
+    return '$prefix$core $punch';
   }
 
-  String _shouldDoHorizonCategory(
-    TimePeriod period,
-    ReadingCategory category,
-    CosmicLean lean,
-  ) {
-    final key = '${period.wireValue}:${category.wireValue}:${lean.name}';
-    return _viMacroShouldDo[key] ??
-        _viMacroShouldDo['${period.wireValue}:general:${lean.name}']!;
-  }
-
-  String _cycleExecutionNuance(
-    int cycle,
-    DecisionMode mode,
-    CosmicLean lean,
-    TimePeriod period,
-  ) {
-    final cycleTone = switch (cycle) {
-      1 => 'Nhịp chu kỳ khởi mầm ủng hộ việc đặt viên gạch đầu tiên thật gọn gàng',
-      2 => 'Nhịp chu kỳ kết nối đề cao sự lắng nghe kiên nhẫn và phối hợp tinh tế',
-      3 => 'Nhịp chu kỳ biểu đạt giúp lời trao đổi cởi mở và ý tưởng mới dễ được đón nhận',
-      4 => 'Nhịp chu kỳ xây nền khuyến khích sự chỉn chu, quy trình rõ ràng và kỷ luật bền bỉ',
-      5 => 'Nhịp chu kỳ chuyển mình nhắc bạn giữ tâm thế linh hoạt để xoay chuyển kịp thời',
-      6 => 'Nhịp chu kỳ chăm chút ưu tiên sự hài hòa, trách nhiệm và củng cố niềm tin chung',
-      7 => 'Nhịp chu kỳ đào sâu hợp với sự chiêm nghiệm tĩnh lặng và kiểm chứng thực chất',
-      8 => 'Nhịp chu kỳ thu hoạch hướng sự tập trung vào hiệu suất rõ ràng và kết quả thực tế',
-      _ => 'Nhịp chu kỳ thanh lọc thuận lợi để khép lại phần dang dở và tinh giản ưu tiên',
+  String _cycleModePunch(int cycle, DecisionMode mode, CosmicLean lean) {
+    final cyc = switch (cycle) {
+      1 => 'Chu kỳ mở màn hợp đặt bước đầu gọn gàng',
+      2 => 'Chu kỳ kết nối thắng nhờ lắng nghe kỹ',
+      3 => 'Chu kỳ biểu đạt hợp nói rõ ý tưởng',
+      4 => 'Chu kỳ xây nền cần quy trình thật chắc',
+      5 => 'Chu kỳ xoay chuyển thưởng cho sự linh hoạt',
+      6 => 'Chu kỳ chăm chút đề cao chữ tín',
+      7 => 'Chu kỳ đào sâu cần kiểm chứng thực chất',
+      8 => 'Chu kỳ thu hoạch đòi kết quả đo được',
+      _ => 'Chu kỳ thanh lọc hợp dọn gọn việc cũ',
     };
-
-    final modeAction = switch (mode) {
+    final act = switch (mode) {
       DecisionMode.yesNo => lean == CosmicLean.second
-          ? 'nên hãy giữ ranh giới lựa chọn thật dứt khoát.'
-          : 'nên hãy chủ động đón nhận cơ hội phù hợp nhất.',
+          ? '— giữ ranh giới chọn lọc thật rõ.'
+          : '— mạnh dạn nhận đúng kèo sáng nhất.',
       DecisionMode.actWait => lean == CosmicLean.second
-          ? 'nên hãy kiên nhẫn chuẩn bị kỹ trước khi ấn nút triển khai.'
-          : 'nên hãy sớm chuyển dự định thành hành động đo lường được.',
+          ? '— chuẩn bị kỹ trước khi bung lực.'
+          : '— bắt tay làm ngay khâu tạo đột phá.',
       DecisionMode.advanceRetreat => lean == CosmicLean.second
-          ? 'nên hãy lùi một nhịp để gia cố nền móng thật chắc.'
-          : 'nên hãy tự tin đẩy nhịp tiến lên ở hạng mục mũi nhọn.',
+          ? '— lùi nhẹ để gia cố phần gốc.'
+          : '— đẩy thẳng mũi nhọn quan trọng nhất.',
       DecisionMode.stayGo => lean == CosmicLean.second
-          ? 'nên hãy mở lối chuẩn bị chu đáo cho bước chuyển sang không gian mới.'
-          : 'nên hãy kiên định bồi đắp chiều sâu ngay tại chỗ đứng hiện tại.',
+          ? '— vẽ rõ đường chuyển sang sân mới.'
+          : '— đào sâu thêm ngay tại vị trí hiện tại.',
       DecisionMode.keepLetGo => lean == CosmicLean.second
-          ? 'nên hãy nhẹ nhàng cắt bỏ những phần việc không còn phục vụ mục tiêu.'
-          : 'nên hãy bền bỉ gìn giữ những giá trị cốt lõi đã kiểm chứng.',
+          ? '— cắt dứt phần việc không còn hiệu quả.'
+          : '— giữ chặt điều đã chứng minh giá trị.',
       DecisionMode.commitWithdraw => lean == CosmicLean.second
-          ? 'nên hãy khéo léo thu gọn ràng buộc để giữ thế chủ động.'
-          : 'nên hãy xác lập cam kết minh bạch và đi tới cùng với lời hứa.',
+          ? '— thu gọn cam kết để nhẹ gánh.'
+          : '— chốt thỏa thuận minh bạch và đi tới cùng.',
       DecisionMode.leftRight => lean == CosmicLean.second
-          ? 'nên hãy tự tin cất tiếng nói và chủ động dẫn nhịp trao đổi.'
-          : 'nên hãy ưu tiên quan sát sâu và thu nạp thông tin đa chiều.',
+          ? '— tự tin lên tiếng dẫn nhịp.'
+          : '— quan sát sâu trước khi phát biểu.',
       DecisionMode.reasonEmotion => lean == CosmicLean.second
-          ? 'nên hãy tin tưởng vào cảm nhận chân thành và sự bình an nội tâm.'
-          : 'nên hãy bám sát dữ kiện khách quan và tiêu chí rõ ràng.',
+          ? '— tin cảm giác an tâm thật trong lòng.'
+          : '— bám chặt dữ kiện thực tế.',
       DecisionMode.confrontAvoid => lean == CosmicLean.second
-          ? 'nên hãy giữ sự điềm đạm mềm mỏng để hóa giải căng thẳng từ xa.'
-          : 'nên hãy mở cuộc đối thoại thẳng thắn để gỡ dứt điểm khúc mắc.',
-      DecisionMode.forwardBackward => 'nên hãy điều tiết tiến độ thật chủ động.',
+          ? '— giữ hòa khí, hóa giải từ xa.'
+          : '— mở lời thẳng thắn gỡ dứt điểm.',
+      DecisionMode.forwardBackward => '— giữ đều nhịp độ.',
     };
-
-    return '$cycleTone, $modeAction';
+    return '$cyc $act';
   }
 
   @override
@@ -448,57 +383,45 @@ class MacroCopyVi extends MacroCopyPack {
     required MacroProfile profile,
     required int variant,
   }) {
-    final key = '${period.wireValue}:${category.wireValue}:${lean.name}';
-    final core = _viMacroAvoid[key] ??
-        _viMacroAvoid['${period.wireValue}:general:${lean.name}']!;
-
-    final frictionNote = _frictionWarning(profile, mode, lean);
-    final modeGuard = switch (mode) {
-      DecisionMode.yesNo => 'Không gật đầu hay khước từ theo áp lực đám đông',
-      DecisionMode.actWait => 'Không đánh đồng sự kiên nhẫn chuẩn bị với tâm lý trì hoãn thụ động',
-      DecisionMode.advanceRetreat => 'Không đẩy tốc độ vượt sức chịu đựng hay lùi bước vì dao động nhất thời',
-      DecisionMode.stayGo => 'Không xáo trộn nền tảng ổn định chỉ vì cảm giác bồn chồn thoáng qua',
-      DecisionMode.keepLetGo => 'Không níu giữ những thói quen cũ kỹ đã cản trở sự nhẹ nhõm',
-      DecisionMode.commitWithdraw => 'Không ràng buộc mình vào cam kết mờ nhạt thiếu ranh giới rõ ràng',
-      DecisionMode.leftRight => 'Không để sự im lặng quá mức hay nóng vội lên tiếng làm lệch nhịp chung',
-      DecisionMode.reasonEmotion => 'Không tách rời dữ kiện thực tế khỏi sự lắng nghe cảm nhận chân thật',
-      DecisionMode.confrontAvoid => 'Không để cảm xúc bốc đồng đẩy bất đồng nhỏ thành căng thẳng kéo dài',
-      DecisionMode.forwardBackward => 'Không bỏ qua bước tự đánh giá giữa chặng',
-    };
+    final core = _viShortAvoid['${period.wireValue}:${category.wireValue}:${lean.name}'] ??
+        _viShortAvoid['${period.wireValue}:general:${lean.name}']!;
+    final sharpGuard = _shortFrictionModeGuard(profile, mode);
     final cadence = switch (period) {
-      TimePeriod.week => '(tránh dồn mọi quyết định quan trọng vào sát cuối tuần).',
-      TimePeriod.month => '(tránh vội vàng tuần đầu rồi hụt hơi giữa tháng).',
-      TimePeriod.quarter => '(tránh dàn trải nguồn lực khiến mục tiêu quý bị phân tán).',
-      _ => '(tránh đổi hướng liên tục giữa năm làm ngắt quãng đà tích lũy).',
+      TimePeriod.week => '(tránh dồn việc quan trọng sang sát cuối tuần).',
+      TimePeriod.month => '(tránh vội tuần đầu rồi đuối giữa tháng).',
+      TimePeriod.quarter => '(tránh dàn trải làm loãng mục tiêu quý).',
+      _ => '(tránh đổi hướng liên tục giữa năm).',
     };
-
-    return '$core $frictionNote. $modeGuard $cadence';
+    return '$core; $sharpGuard $cadence';
   }
 
-  String _frictionWarning(
-    MacroProfile profile,
-    DecisionMode mode,
-    CosmicLean lean,
-  ) {
-    if (profile.mercuryRetrograde &&
-        (profile.horizon == 'week' || profile.horizon == 'month')) {
-      return 'Lưu ý rà kỹ từng điều khoản trao đổi và lịch hẹn để tránh hiểu nhầm do thông tin truyền đạt thiếu đồng bộ';
-    }
-    return switch (profile.ziWeiMutagen) {
-      'ji' =>
-        'Đặc biệt cảnh giác tâm lý cố chấp hoặc bỏ sót một nút thắt nhỏ ngay ở khâu tưởng như đã quen thuộc',
-      'quan' => profile.branchRelation == 'clash'
-          ? 'Tránh đẩy ý chí cá nhân quá gắt giữa lúc ngoại cảnh xung động khiến đôi bên khó tìm tiếng nói chung'
-          : 'Cảnh giác xu hướng ôm quyền quyết đoán một chiều mà bỏ qua góc nhìn phản biện thực tế từ người đồng hành',
-      'lu' => profile.branchRelation == 'clash'
-          ? 'Đừng để cảm giác thuận lợi ban đầu làm bạn xem nhẹ các biến số bất ngờ từ địa chi xung động'
-          : 'Tránh tâm lý chủ quan khi thấy cơ hội đến thuận tay mà nới lỏng kỷ luật kiểm soát chất lượng',
-      _ => profile.branchRelation == 'clash'
-          ? 'Đừng để những biến động bất ngờ từ ngoại cảnh kéo bạn vào phản ứng nóng vội thiếu đường lui'
-          : profile.branchRelation == 'friction'
-          ? 'Hạn chế sa vào những bất đồng vụn vặt làm tiêu hao năng lượng đáng lẽ dành cho mục tiêu chính'
-          : 'Tránh sa đà vào việc cân nhắc lý thuyết quá cầu toàn khiến nhịp thực thi chậm hơn thời điểm chín muồi',
+  String _shortFrictionModeGuard(MacroProfile profile, DecisionMode mode) {
+    final chartCue = (profile.mercuryRetrograde &&
+            (profile.horizon == 'week' || profile.horizon == 'month'))
+        ? 'rà kỹ lịch và câu chữ kẻo lệch nhịp'
+        : switch (profile.ziWeiPattern) {
+            'double_ji' || 'flying_ji' => 'coi chừng vấp đúng khâu tưởng đã quen tay',
+            _ => switch (profile.ziWeiMutagen) {
+              'ji' => 'đừng bỏ qua nút thắt nhỏ ngay trước mắt',
+              'quan' => 'tránh áp đặt một chiều mà bỏ quên phản biện',
+              'lu' => 'chớ chủ quan nới lỏng khâu kiểm soát',
+              _ => 'đừng sa đà tính toán quá lâu mà trễ nhịp',
+            },
+          };
+
+    final modeWord = switch (mode) {
+      DecisionMode.yesNo => 'và đừng gật hay lắc theo áp lực ngoài',
+      DecisionMode.actWait => 'và chớ nhầm kiên nhẫn với trì hoãn',
+      DecisionMode.advanceRetreat => 'và đừng cố quá ngưỡng sức bền',
+      DecisionMode.stayGo => 'và đừng xáo trộn chỉ vì bồn chồn nhất thời',
+      DecisionMode.keepLetGo => 'và đừng níu thói quen đã hết tác dụng',
+      DecisionMode.commitWithdraw => 'và đừng nhận lời hứa quá mập mờ',
+      DecisionMode.leftRight => 'và đừng để im lặng hay vội nói làm lệch thế',
+      DecisionMode.reasonEmotion => 'và đừng cực đoan tách rời lý với tình',
+      DecisionMode.confrontAvoid => 'và đừng để nóng giận làm to chuyện nhỏ',
+      DecisionMode.forwardBackward => 'và đừng bỏ quên nhịp rà soát',
     };
+    return '$chartCue $modeWord';
   }
 
   @override
@@ -514,291 +437,268 @@ class MacroCopyVi extends MacroCopyPack {
     required CosmicTimeAnchor anchor,
     required int variant,
   }) {
-    final unit = switch (period) {
+    final u = switch (period) {
       TimePeriod.week => 'tuần này',
       TimePeriod.month => 'tháng này',
       TimePeriod.quarter => 'quý này',
       _ => 'năm nay',
     };
 
-    final convLead = switch (profile.convergence) {
-      'high' =>
-        'Tổng hợp đồng thuận cao giữa Bát Tự, Tử Vi, Chiêm Tinh và Chu kỳ cá nhân cho thấy mạch vận $unit đang chỉ về một hướng rất rõ ràng',
-      'moderate' =>
-        'Phần lớn các hệ quy chiếu trên lá số trong $unit cùng nghiêng về một trục chính, dù vẫn xen kẽ vài nhịp điều chỉnh cần sự tinh tế',
-      _ =>
-        'Các tầng vận trình $unit xuất hiện sự đan xen giữa lực đẩy và lực thử thách, đòi hỏi bạn đọc rõ ngữ cảnh trước khi dồn sức',
+    final conv = switch (profile.convergence) {
+      'high' => 'Các tín hiệu lá số $u đồng quy rất rõ',
+      'moderate' => 'Mạch chính $u đã lộ rõ hướng nghiêng',
+      _ => 'Vận $u đan xen cả cửa mở lẫn phép thử',
     };
 
-    final strengthClause = switch (profile.dayMasterStrength) {
-      'strong' => 'với nền tảng thân vượng đủ lực gánh vác',
-      'weak' => 'khi bản mệnh cần ưu tiên dưỡng lực và có chỗ dựa vững',
-      _ => 'trên nền bản mệnh cân bằng dễ điều phối nhịp độ',
+    final strength = switch (profile.dayMasterStrength) {
+      'strong' => 'bản mệnh đủ lực để chủ động cầm nhịp',
+      'weak' => 'bản mệnh cần đánh chắc, giữ sức bền',
+      _ => 'thế mệnh cân bằng dễ xoay chuyển linh hoạt',
     };
 
-    final catAnchor = switch (category) {
-      ReadingCategory.career => 'định vị nghề nghiệp',
-      ReadingCategory.money => 'cấu trúc nguồn lực',
-      ReadingCategory.love => 'sự gắn kết tình cảm',
-      ReadingCategory.study => 'chiều sâu học thuật',
-      ReadingCategory.friends => 'vòng tròn đồng hành',
-      ReadingCategory.general => 'trục ưu tiên cuộc sống',
-      ReadingCategory.other => 'bài toán trọng tâm hiện tại',
+    final cat = switch (category) {
+      ReadingCategory.career => 'công việc',
+      ReadingCategory.money => 'nguồn lực',
+      ReadingCategory.love => 'tình cảm',
+      ReadingCategory.study => 'học tập',
+      ReadingCategory.friends => 'quan hệ',
+      ReadingCategory.general => 'trục ưu tiên',
+      ReadingCategory.other => 'bài toán này',
     };
 
-    final verdict = _conclusionVerdict(mode, lean, period);
+    final verdict = _shortVerdict(mode, lean);
 
-    final compassRule = switch (profile.cycleArchetype) {
-      1 => 'Kim chỉ nam cho $catAnchor $unit là khởi sự gọn gàng và chọn đúng một mũi nhọn đầu tiên để mở đà.',
-      2 => 'Kim chỉ nam cho $catAnchor $unit là lấy sự kiên nhẫn, lắng nghe và đồng thuận làm đòn bẩy bền bỉ.',
-      3 => 'Kim chỉ nam cho $catAnchor $unit là biến sự cởi mở và sáng tạo thành giá trị cụ thể thay vì nói suông.',
-      4 => 'Kim chỉ nam cho $catAnchor $unit là xây kỷ luật nền tảng thật chắc để mọi bước tiến sau này không bị lung lay.',
-      5 => 'Kim chỉ nam cho $catAnchor $unit là giữ tâm thế linh hoạt, đón bước chuyển mới có chọn lọc thay vì chống lại thay đổi.',
-      6 => 'Kim chỉ nam cho $catAnchor $unit là đặt chữ tín, sự chăm chút và trách nhiệm hài hòa lên vị trí trung tâm.',
-      7 => 'Kim chỉ nam cho $catAnchor $unit là đi chậm lại một nhịp để thẩm định sâu, chọn chất lượng thực chất hơn hào nhoáng.',
-      8 => 'Kim chỉ nam cho $catAnchor $unit là bám sát hiệu quả đo lường được và dứt khoát thu hái thành quả xứng đáng.',
-      _ => 'Kim chỉ nam cho $catAnchor $unit là chủ động tinh giản điều cũ kỹ để mở khoảng trống trong lành cho chương kế tiếp.',
+    final compass = switch (profile.cycleArchetype) {
+      1 => 'Với $cat $u: chọn đúng một mũi nhọn mở đầu rồi bám sát các mốc vượng bên dưới.',
+      2 => 'Với $cat $u: mềm mỏng lắng nghe để gom đồng thuận vào đúng mốc vượng bên dưới.',
+      3 => 'Với $cat $u: biến ý tưởng thành sản phẩm thật thay vì nói suông, bung lực ở mốc sáng dưới.',
+      4 => 'Với $cat $u: làm chắc từng viên gạch nền và chốt việc lớn vào đúng nhịp vượng bên dưới.',
+      5 => 'Với $cat $u: giữ tay lái linh hoạt để đón bước chuyển tốt nhất vào các mốc sáng dưới.',
+      6 => 'Với $cat $u: giữ vững chữ tín và tập trung lực vào những mốc vượng ngay bên dưới.',
+      7 => 'Với $cat $u: đi chậm một nhịp để kiểm chứng kỹ rồi mới chốt ở mốc vượng bên dưới.',
+      8 => 'Với $cat $u: bám sát hiệu quả đo được và dứt khoát thu quả ở các mốc vượng bên dưới.',
+      _ => 'Với $cat $u: dọn gọn thứ cũ kỹ để đón trọn sinh khí mới vào các mốc sáng bên dưới.',
     };
 
-    return '$convLead: $strengthClause, $verdict. $compassRule';
+    return 'Chốt lại: $conv — $strength, nên $verdict. $compass';
   }
 
-  String _conclusionVerdict(
-    DecisionMode mode,
-    CosmicLean lean,
-    TimePeriod period,
-  ) {
+  String _shortVerdict(DecisionMode mode, CosmicLean lean) {
     if (lean == CosmicLean.balanced || mode.legacy) {
-      return 'lựa chọn khôn ngoan nhất là giữ thế chủ động linh hoạt, đi từng bước có kiểm chứng thay vì chốt cực đoan';
+      return 'đi từng bước thăm dò chắc tay thay vì tất tay một phía';
     }
     final first = lean == CosmicLean.first;
-    final pacing = switch (period) {
-      TimePeriod.week => 'theo đúng nhịp các ngày sáng nhất trong tuần',
-      TimePeriod.month => 'qua từng chặng tuần thay vì dồn một nhịp',
-      TimePeriod.quarter => 'theo lộ trình cuốn chiếu từng tháng trong quý',
-      _ => 'nhờ sự kiên định giữ trục lớn xuyên suốt các mùa trong năm',
-    };
     return switch (mode) {
       DecisionMode.yesNo => first
-          ? 'nước cờ thuận nhất là đồng thuận có chuẩn bị và hiện thực hóa $pacing'
-          : 'nước cờ an toàn nhất là khéo léo từ chối các lời mời chưa đủ chín và bảo toàn trọng tâm $pacing',
+          ? 'mạnh dạn đồng thuận có chuẩn bị'
+          : 'dứt khoát từ chối các kèo thiếu chắc chắn',
       DecisionMode.actWait => first
-          ? 'nước cờ tối ưu là chủ động hành động sớm và duy trì đà triển khai $pacing'
-          : 'nước cờ tối ưu là tích lũy nội lực, chuẩn bị hậu phương kỹ và chỉ mở van $pacing',
+          ? 'chủ động hành động sớm để giành thế trước'
+          : 'tích lực kỹ và chỉ mở van đúng thời điểm chín',
       DecisionMode.advanceRetreat => first
-          ? 'thế vận ủng hộ việc chủ động tiến bước mở rộng vị thế $pacing'
-          : 'thế vận đề cao bước lùi chiến thuật để tinh gọn và củng cố gốc rễ $pacing',
+          ? 'tiến lên mở rộng vị thế có kỷ luật'
+          : 'chủ động thu gọn để củng cố nền tảng',
       DecisionMode.stayGo => first
-          ? 'ở lại đào sâu và nâng chuẩn ngay trên nền tảng sẵn có là lựa chọn đắc lợi nhất $pacing'
-          : 'chủ động chuẩn bị lộ trình chuyển dịch sang môi trường xứng tầm hơn là bước ngoặt đúng lúc $pacing',
+          ? 'ở lại đào sâu và nâng tầm ngay trên nền sẵn có'
+          : 'chuẩn bị gọn lộ trình chuyển sang môi trường xứng tầm hơn',
       DecisionMode.keepLetGo => first
-          ? 'kiên định gìn giữ và bồi đắp những giá trị cốt lõi đang nắm trong tay sẽ mang lại quả ngọt $pacing'
-          : 'dứt khoát buông bớt gánh nặng cũ để giải phóng nguồn lực cho hướng mới sẽ giúp bạn nhẹ bước $pacing',
+          ? 'kiên định giữ chặt những giá trị cốt lõi'
+          : 'buông gọn gánh cũ để giải phóng đà tăng mới',
       DecisionMode.commitWithdraw => first
-          ? 'xác lập cam kết minh bạch và đi tới cùng với chữ tín là chìa khóa tạo bứt phá $pacing'
-          : 'khéo léo thu hẹp những ràng buộc thiếu rõ ràng sẽ bảo vệ trọn vẹn thế chủ động $pacing',
+          ? 'chốt cam kết minh bạch và đi tới cùng'
+          : 'thu hẹp ràng buộc mờ để giữ quyền chủ động',
       DecisionMode.leftRight => first
-          ? 'giữ tâm tĩnh tại, thu nạp góc nhìn sâu và làm chắc nội lực sẽ mang lại ưu thế bền $pacing'
-          : 'mạnh dạn lên tiếng, chủ động kết nối và dẫn dắt dòng chảy là lợi thế rõ rệt $pacing',
+          ? 'giữ thế tĩnh quan sát sâu trước khi ra tay'
+          : 'chủ động lên tiếng và cầm nhịp cuộc chơi',
       DecisionMode.reasonEmotion => first
-          ? 'đặt lý trí tỉnh táo và dữ kiện khách quan làm chuẩn mực sẽ giúp quyết định đứng vững $pacing'
-          : 'tin vào trực giác chín chắn và sự bình an nội tâm sẽ dẫn bạn tới lựa chọn tròn vẹn $pacing',
+          ? 'đặt lý trí và dữ kiện thực tế làm chuẩn chốt'
+          : 'tin vào trực giác sáng và sự thông suốt trong lòng',
       DecisionMode.confrontAvoid => first
-          ? 'đối thoại thẳng thắn trên tinh thần xây dựng sẽ mở thông điểm nghẽn bền vững $pacing'
-          : 'giữ khoảng cách điềm đạm và hóa giải va chạm bằng sự mềm mỏng là thượng sách $pacing',
-      DecisionMode.forwardBackward => 'điều tiết nhịp độ tỉnh táo và bám sát mục tiêu lõi $pacing',
+          ? 'đối thoại thẳng thắn để tháo gỡ tận gốc'
+          : 'lùi một bước mềm mỏng để bảo toàn hòa khí',
+      DecisionMode.forwardBackward => 'giữ nhịp đều tay và bám mục tiêu lõi',
     };
   }
 }
 
-/// 4 horizons × 7 categories × 3 leans = 84 distinct, native Vietnamese macro
-/// positive actions (zero forbidden words, zero intraday phrases).
-const Map<String, String> _viMacroShouldDo = <String, String>{
-  // === WEEK ===
-  'week:career:first': 'Xác định hai đầu việc tạo tác động lớn nhất ngay đầu tuần và chủ động chốt lịch phối hợp sớm với cộng sự.',
-  'week:career:second': 'Tập trung hoàn thiện gọn gàng các phần việc đang tồn đọng trong tuần và rà soát lại quy trình trước khi nhận thêm nhiệm vụ.',
-  'week:career:balanced': 'Giữ nhịp làm việc ổn định từng ngày trong tuần, tách rõ việc gấp và việc quan trọng để không bị cuốn theo lịch phát sinh.',
-  'week:money:first': 'Lập bảng phân bổ nguồn lực rõ ràng cho cả tuần và ưu tiên các hạng mục mang lại giá trị sử dụng bền vững.',
-  'week:money:second': 'Giữ chặt hạn mức chi tiêu tuần này, tạm gác các khoản phát sinh chưa cấp thiết để bảo toàn biên độ an toàn.',
-  'week:money:balanced': 'Kiểm tra lại các khoản thu chi cố định trong tuần và chỉ mở rộng ngân sách khi mọi điều kiện đã minh bạch.',
-  'week:love:first': 'Chủ động tạo một khoảng thời gian chất lượng, trò chuyện chân thành để hâm nóng sự thấu hiểu trong tuần.',
-  'week:love:second': 'Giữ sự dịu dàng và cho cả hai không gian riêng vừa đủ để lắng nghe cảm xúc thật mà không tạo áp lực.',
-  'week:love:balanced': 'Quan sát nhịp cảm xúc tự nhiên xuyên suốt tuần và duy trì sự quan tâm đều đặn qua những cử chỉ giản dị.',
-  'week:study:first': 'Chia nhỏ giáo trình thành từng khung tập trung cố định trong tuần và thực hành ngay điều vừa tiếp thu.',
-  'week:study:second': 'Dành tuần này để hệ thống lại kiến thức cốt lõi còn hổng thay vì nhồi nhét thêm nhiều chủ đề mới.',
-  'week:study:balanced': 'Cân bằng giữa việc đọc mở rộng và ghi chép tóm lược để giữ độ sắc bén cho tư duy suốt tuần.',
-  'week:friends:first': 'Chủ động kết nối lại với những người bạn tích cực và mở lòng chia sẻ ý tưởng trong các cuộc gặp tuần này.',
-  'week:friends:second': 'Ưu tiên những cuộc trò chuyện chọn lọc sâu sắc thay vì trải rộng lịch gặp gỡ khiến bạn kiệt sức cuối tuần.',
-  'week:friends:balanced': 'Lắng nghe chân thành và giữ thái độ cởi mở, ôn hòa trong mọi tương tác xã giao của tuần.',
-  'week:general:first': 'Khởi động tuần mới bằng một mục tiêu rõ ràng nhất và duy trì đà hoàn thành gọn từng bước nhỏ.',
-  'week:general:second': 'Điều chỉnh lại nhịp sinh hoạt tuần này cho nhẹ nhàng, dọn gọn các việc tồn để tái tạo sự minh mẫn.',
-  'week:general:balanced': 'Sắp xếp lịch tuần có khoảng thở hợp lý để bạn vừa giữ tiến độ vừa kịp thích ứng với thay đổi.',
-  'week:other:first': 'Chốt một bước hành động thực tế nhất cho băn khoăn hiện tại ngay trong nửa đầu tuần để kiểm chứng phản hồi.',
-  'week:other:second': 'Thu thập đủ thông tin đa chiều suốt tuần này và tạm hoãn quyết định cuối cho tới khi bức tranh sáng rõ.',
-  'week:other:balanced': 'Ghi rõ hai phương án song song trong tuần và lắng nghe xem hướng nào mang lại sự an tâm vững vàng hơn.',
+/// Crisp, direct, mobile-friendly Vietnamese macro actions (4×7×3 = 84 distinct).
+const Map<String, String> _viShortDo = <String, String>{
+  'week:career:first': 'Chốt hai đầu việc ăn điểm nhất ngay đầu tuần và đồng bộ sớm với cộng sự.',
+  'week:career:second': 'Dọn sạch việc tồn trong tuần và kiểm tra lại quy trình trước khi nhận thêm.',
+  'week:career:balanced': 'Tách rõ việc gấp và việc lõi để giữ nhịp tuần gọn, không bị cuốn theo phát sinh.',
+  'week:money:first': 'Chia rõ ngân sách tuần theo mục tiêu ưu tiên và chọn hạng mục bền giá trị.',
+  'week:money:second': 'Khóa chặt hạn mức chi tuần này, gác lại khoản chưa thật cần.',
+  'week:money:balanced': 'Rà nhanh các khoản cố định trong tuần và chỉ mở rộng khi điều khoản rõ.',
+  'week:love:first': 'Dành một buổi trò chuyện trọn vẹn, nói thẳng điều bạn trân trọng.',
+  'week:love:second': 'Cho nhau khoảng thở êm ái và lắng nghe nhiều hơn phán xét.',
+  'week:love:balanced': 'Giữ sự quan tâm đều đặn qua những cử chỉ giản dị suốt tuần.',
+  'week:study:first': 'Khóa khung giờ học cố định trong tuần và áp dụng ngay phần vừa học.',
+  'week:study:second': 'Vá chắc lỗ hổng kiến thức nền thay vì nhồi thêm chủ đề lạ.',
+  'week:study:balanced': 'Học tới đâu tóm ý tới đó để đầu óc sắc và nhớ lâu suốt tuần.',
+  'week:friends:first': 'Chủ động hẹn gặp những người bạn tích cực để trao đổi ý tưởng mới.',
+  'week:friends:second': 'Chọn lọc vài cuộc trò chuyện chất lượng thay vì chạy lịch dày đặc.',
+  'week:friends:balanced': 'Giữ thái độ cởi mở, lắng nghe và rõ ranh giới trong mọi cuộc gặp.',
+  'week:general:first': 'Đặt một đích rõ nhất cho tuần và đánh gọn từng bước từ sớm.',
+  'week:general:second': 'Giảm tải lịch tuần, dọn gọn việc vụn để lấy lại sự tỉnh táo.',
+  'week:general:balanced': 'Chừa khoảng đệm trong lịch tuần để xoay chuyển êm khi có việc đột xuất.',
+  'week:other:first': 'Thử một bước nhỏ có thể kiểm chứng ngay nửa đầu tuần để lấy phản hồi thật.',
+  'week:other:second': 'Gom đủ góc nhìn đa chiều suốt tuần rồi hãy chốt đáp án cuối.',
+  'week:other:balanced': 'Đặt hai phương án lên giấy và chọn hướng giúp bạn nhẹ lòng hơn.',
 
-  // === MONTH ===
-  'month:career:first': 'Triển khai trọn vẹn một cột mốc chuyên môn trọng tâm trong tháng và chủ động đề xuất sáng kiến tối ưu hiệu suất.',
-  'month:career:second': 'Củng cố chất lượng công việc hiện tại, hoàn thiện hồ sơ quy trình và lắng nghe phản hồi chuyên sâu suốt tháng.',
-  'month:career:balanced': 'Chia tiến độ tháng thành các chặng rà soát rõ ràng để kịp thời điều chỉnh chiến thuật mà không mất nhịp.',
-  'month:money:first': 'Hoạch định kế hoạch tích lũy và phân bổ nguồn lực theo đúng mục tiêu tháng, ưu tiên những kênh minh bạch và chắc chắn.',
-  'month:money:second': 'Tập trung tinh gọn các khoản chi lặp lại trong tháng và củng cố quỹ dự phòng trước khi cân nhắc bước đi mới.',
-  'month:money:balanced': 'Theo dõi sát dòng chảy ngân sách theo từng tuần trong tháng để giữ thế chủ động ở mọi tình huống phát sinh.',
-  'month:love:first': 'Xây dựng những kế hoạch gắn kết ấm áp trong tháng, thẳng thắn bày tỏ sự trân trọng để tình cảm thêm sâu sắc.',
-  'month:love:second': 'Kiên nhẫn nuôi dưỡng sự tin cậy từ những điều nhỏ bé và nhẹ nhàng tháo gỡ các kỳ vọng chưa nói thành lời.',
-  'month:love:balanced': 'Giữ nhịp quan tâm bền bỉ suốt tháng, cân bằng hài hòa giữa đời sống cá nhân và sự sẻ chia cùng đối phương.',
-  'month:study:first': 'Đặt một đích hoàn thành kỹ năng cụ thể cho tháng này và duy trì thói quen ôn luyện đều đặn qua từng tuần.',
-  'month:study:second': 'Đào sâu vào một lĩnh vực trọng điểm duy nhất trong tháng để biến hiểu biết rời rạc thành năng lực thực thụ.',
-  'month:study:balanced': 'Kết hợp học lý thuyết với áp dụng thực tế hàng tuần để đo lường tiến bộ một cách rõ ràng suốt tháng.',
-  'month:friends:first': 'Mở rộng giao lưu với những cộng đồng cùng chí hướng trong tháng và sẵn sàng trao đi giá trị trước khi mong nhận lại.',
-  'month:friends:second': 'Dành năng lượng vun đắp cho vòng tròn thân thiết đáng tin cậy và thiết lập ranh giới lịch sự với kết nối gây mệt mỏi.',
-  'month:friends:balanced': 'Duy trì nhịp liên lạc ấm áp và giữ thái độ trung dung, khách quan trong các mối quan hệ quanh bạn.',
-  'month:general:first': 'Chọn một chủ đề trọng tâm xuyên suốt tháng và dồn nguồn lực tốt nhất để tạo ra chuyển biến nhìn thấy được.',
-  'month:general:second': 'Biến tháng này thành giai đoạn sắp xếp lại trật tự sống, loại bỏ những thói quen gây phân tâm và nạp lại sức bền.',
-  'month:general:balanced': 'Giữ nhịp sống cân bằng giữa tiến lên và nghỉ ngơi, đánh giá lại mục tiêu vào giữa tháng để điều chỉnh êm ái.',
-  'month:other:first': 'Thử nghiệm một lộ trình cụ thể cho vấn đề bạn quan tâm suốt tháng để thu về dữ kiện thực tế đáng tin cậy.',
-  'month:other:second': 'Kiên nhẫn theo dõi diễn biến khách quan trong tháng, chuẩn bị sẵn phương án dự phòng trước khi ấn định hướng đi.',
-  'month:other:balanced': 'Đặt băn khoăn vào bối cảnh toàn tháng thay vì chỉ nhìn từng khoảnh khắc lẻ để thấy phương án hài hòa nhất.',
+  'month:career:first': 'Chốt đúng một cột mốc công việc mũi nhọn và chạy tới nơi tới chốn.',
+  'month:career:second': 'Nâng chuẩn chất lượng việc đang làm và gom phản hồi thật để tối ưu.',
+  'month:career:balanced': 'Chia tháng thành từng chặng kiểm tra để điều chỉnh chiến thuật kịp lúc.',
+  'month:money:first': 'Xếp lại cấu trúc nguồn lực tháng xoay quanh mục tiêu bền và minh bạch.',
+  'month:money:second': 'Cắt gọn các khoản rò rỉ lặp lại và bồi dày quỹ dự phòng.',
+  'month:money:balanced': 'Theo sát dòng ngân sách mỗi tuần để luôn nắm quyền chủ động.',
+  'month:love:first': 'Tạo vài kế hoạch gắn kết ấm áp và nói rõ sự trân quý dành cho nhau.',
+  'month:love:second': 'Vun lại sự tin cậy từ việc nhỏ và gỡ sớm những kỳ vọng chưa nói.',
+  'month:love:balanced': 'Giữ cân bằng giữa không gian riêng và sự hiện diện ấm áp suốt tháng.',
+  'month:study:first': 'Nhắm trọn một kỹ năng cụ thể trong tháng và luyện đều tay mỗi tuần.',
+  'month:study:second': 'Đào sâu một mảng lõi duy nhất cho đến khi nắm chắc bản chất.',
+  'month:study:balanced': 'Ghép lý thuyết với bài tập thực tế hàng tuần để thấy rõ tiến bộ.',
+  'month:friends:first': 'Kết nối thêm cộng đồng cùng chí hướng và chủ động trao giá trị trước.',
+  'month:friends:second': 'Tập trung chăm vòng tròn thân tín và giữ khoảng cách lịch sự với chỗ tiêu hao.',
+  'month:friends:balanced': 'Duy trì liên lạc ấm áp mà vẫn giữ góc nhìn khách quan.',
+  'month:general:first': 'Chọn một chủ đề lớn cho cả tháng và dồn lực tạo kết quả nhìn thấy được.',
+  'month:general:second': 'Sắp lại trật tự sống, cắt thói quen gây xao nhãng để hồi phục sức bền.',
+  'month:general:balanced': 'Cân bằng giữa tăng tốc và nghỉ ngơi, rà lại hướng đi vào giữa tháng.',
+  'month:other:first': 'Chạy một phép thử thực tế suốt tháng để có dữ kiện đáng tin.',
+  'month:other:second': 'Theo dõi sát diễn biến thực tế và chuẩn bị sẵn phương án dự phòng.',
+  'month:other:balanced': 'Nhìn vấn đề trên trục cả tháng thay vì phản ứng theo từng khoảnh khắc lẻ.',
 
-  // === QUARTER ===
-  'quarter:career:first': 'Khởi động một mũi nhọn nghề nghiệp mang tính đột phá cho cả quý và xây dựng mạng lưới phối hợp chặt chẽ để nhân rộng kết quả.',
-  'quarter:career:second': 'Dành trọn quý này để chuẩn hóa năng lực lõi, tái cấu trúc quy trình làm việc và tạo nền móng vững trước mùa tăng tốc.',
-  'quarter:career:balanced': 'Thiết lập lộ trình quý gồm hai tầng vừa duy trì ổn định công việc chính vừa thử nghiệm có kiểm soát hướng phát triển mới.',
-  'quarter:money:first': 'Xây dựng cấu trúc nguồn lực có kỷ luật cho cả quý, tập trung mở rộng dòng giá trị bền vững đã qua kiểm chứng.',
-  'quarter:money:second': 'Siết chặt kỷ luật quản trị rủi ro trong quý, ưu tiên thanh khoản an toàn và rà soát lại toàn bộ các cam kết nguồn lực.',
-  'quarter:money:balanced': 'Phân tầng ngân sách quý rõ ràng giữa phần an toàn cốt lõi và phần linh hoạt để thích ứng tốt với biến động mùa.',
-  'quarter:love:first': 'Nuôi dưỡng sự gắn bó bằng những cam kết thực chất và cùng nhau chia sẻ tầm nhìn chung cho chặng đường sắp tới.',
-  'quarter:love:second': 'Tạo không gian trò chuyện cởi mở, chữa lành những hiểu lầm cũ và để tình cảm lớn lên tự nhiên theo nhịp chín chắn.',
-  'quarter:love:balanced': 'Giữ sự ổn định cảm xúc xuyên suốt mùa chuyển giao, tôn trọng nhịp riêng của mỗi người trong sự đồng hành bền lâu.',
-  'quarter:study:first': 'Hoàn thành một chặng đào tạo hoặc dự án nghiên cứu bài bản trong quý để nâng hẳn trình độ chuyên môn lên nấc mới.',
-  'quarter:study:second': 'Xây dựng thói quen tự học kỷ luật, đào sâu tài liệu nền tảng và tìm người hướng dẫn tin cậy để chỉnh sửa kịp thời.',
-  'quarter:study:balanced': 'Phân bổ thời gian quý hài hòa giữa tích lũy kiến thức mới và thực hành tổng hợp để kiến thức ngấm sâu bền vững.',
-  'quarter:friends:first': 'Gây dựng những liên kết đồng hành chất lượng cao trong quý thông qua sự tin cậy, sòng phẳng và cùng hướng mục tiêu chung.',
-  'quarter:friends:second': 'Thanh lọc nhẹ nhàng các kết nối xã giao bề nổi để tập trung chăm sóc những tình bạn thực sự nâng đỡ tinh thần.',
-  'quarter:friends:balanced': 'Giữ thái độ cởi mở nhưng chừng mực, xây dựng cầu nối hợp tác dựa trên sự tôn trọng ranh giới đôi bên.',
-  'quarter:general:first': 'Định hình một bước chuyển giai đoạn rõ nét cho cả quý, tập trung tối đa vào ba cột mốc quan trọng nhất thay vì làm dàn trải.',
-  'quarter:general:second': 'Coi quý này là mùa dưỡng lực và tái thiết nền tảng, dọn sạch những vướng bận cũ để sẵn sàng bứt phá ở quý kế tiếp.',
-  'quarter:general:balanced': 'Điều phối năng lượng theo đúng nhịp chuyển mùa của quý, giữ sự dẻo dai cả thể chất lẫn tinh thần cho đường dài.',
-  'quarter:other:first': 'Đặt mục tiêu giải quyết dứt điểm băn khoăn này theo lộ trình từng tháng trong quý để tạo bước ngoặt rõ ràng.',
-  'quarter:other:second': 'Tách vấn đề thành từng lớp nhỏ để quan sát thấu đáo qua quý này, ưu tiên sự chín chắn hơn là kết quả chớp nhoáng.',
-  'quarter:other:balanced': 'Giữ tầm nhìn rộng suốt cả quý và kiểm chứng từng giả định một cách bình tĩnh trước khi đưa ra quyết định lớn.',
+  'quarter:career:first': 'Mở một mũi nhọn sự nghiệp rõ nét cho quý và kéo đúng đồng đội cùng chạy.',
+  'quarter:career:second': 'Dùng quý này chuẩn hóa năng lực lõi và dọn gọn quy trình chờ mùa bật.',
+  'quarter:career:balanced': 'Chạy song song hai chân: giữ chắc việc chính và thử nhỏ một hướng mới.',
+  'quarter:money:first': 'Dựng khung phân bổ nguồn lực kỷ luật cho cả quý, ưu tiên độ bền.',
+  'quarter:money:second': 'Siết chặt quản trị rủi ro và rà lại toàn bộ các cam kết nguồn lực.',
+  'quarter:money:balanced': 'Tách bạch phần an toàn cốt lõi và phần linh hoạt theo nhịp mùa.',
+  'quarter:love:first': 'Củng cố gắn kết bằng hành động nhất quán và chia sẻ kế hoạch chung.',
+  'quarter:love:second': 'Mở không gian trò chuyện êm để chữa lành hiểu lầm cũ một cách chín chắn.',
+  'quarter:love:balanced': 'Tôn trọng nhịp riêng của nhau trong sự đồng hành bền bỉ suốt mùa.',
+  'quarter:study:first': 'Hoàn tất trọn một chặng học hoặc dự án thực hành để nâng hẳn bậc trình độ.',
+  'quarter:study:second': 'Giữ kỷ luật tự học sâu và tìm người đi trước góp ý trực diện.',
+  'quarter:study:balanced': 'Phối hợp nạp kiến thức mới với tổng hợp thực hành để ngấm sâu.',
+  'quarter:friends:first': 'Xây những mối đồng hành chất lượng cao dựa trên chữ tín và mục tiêu chung.',
+  'quarter:friends:second': 'Lọc bớt quan hệ xã giao bề nổi để dồn tâm cho người thật sự đáng quý.',
+  'quarter:friends:balanced': 'Mở cầu hợp tác ấm áp nhưng giữ rõ ranh giới đôi bên.',
+  'quarter:general:first': 'Gói gọn cả quý vào ba cột mốc giá trị nhất thay vì ôm dàn trải.',
+  'quarter:general:second': 'Coi quý này là mùa dưỡng lực và dọn sạch vướng bận cũ trước khi bật.',
+  'quarter:general:balanced': 'Điều phối sức theo đúng nhịp chuyển mùa để giữ dẻo dai đường dài.',
+  'quarter:other:first': 'Chia bài toán này thành ba chặng tháng để giải quyết dứt điểm.',
+  'quarter:other:second': 'Bóc tách từng lớp vấn đề một cách bình tĩnh thay vì ép chín sớm.',
+  'quarter:other:balanced': 'Kiểm chứng từng giả định qua quý này trước khi đưa ra quyết định lớn.',
 
-  // === YEAR ===
-  'year:career:first': 'Định vị rõ trục phát triển sự nghiệp mũi nhọn của cả năm và kiên định dồn lực cho những dự án tạo uy tín dài hạn.',
-  'year:career:second': 'Lấy năm nay làm cột mốc rèn sâu chuyên môn lõi, gia cố vị thế và chuẩn bị đầy đủ nguồn lực cho bước nhảy vọt bền vững.',
-  'year:career:balanced': 'Xây chiến lược nghề nghiệp hai chân vững chắc suốt năm, vừa giữ chặt giá trị cốt lõi vừa mở cửa đón cơ hội chất lượng.',
-  'year:money:first': 'Hoạch định kiến trúc nguồn lực dài hạn cho cả năm theo nguyên tắc tăng trưởng đều đặn, minh bạch và có biên độ bảo vệ rõ ràng.',
-  'year:money:second': 'Đặt sự bền vững và an toàn cấu trúc lên hàng đầu suốt năm, tích lũy đều đặn và chọn lọc thật khắt khe trước mỗi quyết định lớn.',
-  'year:money:balanced': 'Cân đối hài hòa giữa tích lũy dài hạn và bồi đắp năng lực bản thân để nguồn lực tăng trưởng chắc chắn.',
-  'year:love:first': 'Vun đắp đời sống tình cảm bằng sự chân thành nhất quán và cùng nhau xây dựng nền tảng đồng hành vững chãi qua từng mùa.',
-  'year:love:second': 'Dành năm nay để hiểu sâu hơn nhu cầu thật của trái tim, chữa lành những khuôn mẫu cũ và nuôi dưỡng sự bình an từ bên trong.',
-  'year:love:balanced': 'Duy trì nhịp sẻ chia bền bỉ và bao dung suốt năm, để sự gắn kết phát triển sâu sắc trên nền tảng tôn trọng lẫn nhau.',
-  'year:study:first': 'Chọn một năng lực trụ cột mang tính thay đổi cuộc chơi cho cả năm và theo đuổi lộ trình rèn luyện có chiều sâu đến cùng.',
-  'year:study:second': 'Tập trung củng cố hệ thống tư duy nền tảng, đọc sâu và thực hành kiên trì để xây kho tri thức vững vàng qua năm tháng.',
-  'year:study:balanced': 'Kết hợp học tập có hệ thống với trải nghiệm thực tế đa dạng suốt năm nhằm mở rộng cả chiều sâu lẫn tầm nhìn.',
-  'year:friends:first': 'Xây dựng vòng tròn đồng hành tinh hoa gồm những người cùng hệ giá trị, sẵn sàng hỗ trợ và thúc đẩy nhau tiến xa suốt năm.',
-  'year:friends:second': 'Trân trọng chiều sâu hơn số lượng trong các mối giao hảo, giữ vững ranh giới lành mạnh và bảo vệ sự bình yên tinh thần.',
-  'year:friends:balanced': 'Nuôi dưỡng các kết nối bền lâu bằng chữ tín và sự chân thành, mở lòng đón thêm những người bạn đồng điệu mới.',
-  'year:general:first': 'Xác lập một trục chủ đề lớn xuyên suốt năm và tổ chức mọi ưu tiên xoay quanh mục tiêu tạo giá trị bền vững nhất.',
-  'year:general:second': 'Xem năm nay là chặng đường bồi đắp nội lực, tái thiết trật tự cuộc sống và sàng lọc kỹ những gì đáng mang theo về sau.',
-  'year:general:balanced': 'Giữ nhịp tiến đều đặn qua từng quý của năm, lắng nghe tín hiệu thực tế để cân chỉnh hướng đi mềm mại mà vững vàng.',
-  'year:other:first': 'Biến trăn trở lớn này thành một hành trình chuyển hóa có kế hoạch rõ ràng qua từng chặng của năm.',
-  'year:other:second': 'Cho vấn đề này đủ thời gian và không gian để chín muồi qua các mùa trong năm thay vì ép bản thân chốt sớm khi chưa trọn vẹn.',
-  'year:other:balanced': 'Nhìn nhận câu chuyện trên tầm nhìn dài hạn của cả năm để chọn phương án giữ được sự thanh thản lâu bền nhất.',
+  'year:career:first': 'Khóa một trục sự nghiệp mũi nhọn cho cả năm và dồn lực vào dự án tạo uy tín.',
+  'year:career:second': 'Lấy năm nay rèn sâu năng lực lõi và tích đủ đòn bẩy cho cú bật dài hạn.',
+  'year:career:balanced': 'Giữ chắc nghề lõi đồng thời mở cửa có chọn lọc cho cơ hội nâng tầm.',
+  'year:money:first': 'Dựng kiến trúc nguồn lực dài hạn minh bạch, tăng trưởng đều và có lớp đệm an toàn.',
+  'year:money:second': 'Đặt độ bền cấu trúc lên số một, tích lũy đều và lọc thật kỹ mọi cam kết.',
+  'year:money:balanced': 'Cân đối giữa tích lũy dài hơi và bồi đắp năng lực tạo giá trị mới.',
+  'year:love:first': 'Nuôi tình cảm bằng sự chân thành đều đặn và cùng xây nền đồng hành vững chắc.',
+  'year:love:second': 'Hiểu rõ điều trái tim thật cần, gỡ bỏ khuôn mẫu cũ và giữ bình an nội tâm.',
+  'year:love:balanced': 'Duy trì đối thoại cởi mở và bao dung để gắn kết sâu dần theo năm tháng.',
+  'year:study:first': 'Chọn đúng một năng lực thay đổi cuộc chơi cho cả năm và theo tới độ tinh thông.',
+  'year:study:second': 'Xây kho tư duy nền tảng bằng sự kiên trì đọc sâu và luyện đều tay.',
+  'year:study:balanced': 'Kết hợp học bài bản với trải nghiệm thực tế để mở rộng cả tầm lẫn chiều sâu.',
+  'year:friends:first': 'Xây vòng tròn đồng hành cùng hệ giá trị để nâng nhau tiến xa suốt năm.',
+  'year:friends:second': 'Chọn chiều sâu thay vì số lượng, giữ ranh giới lành mạnh để lòng nhẹ.',
+  'year:friends:balanced': 'Giữ chữ tín với bạn cũ và mở lòng đón thêm những người đồng điệu mới.',
+  'year:general:first': 'Đặt một chủ đề lớn xuyên suốt năm và xoay mọi ưu tiên quanh giá trị thật.',
+  'year:general:second': 'Dành năm nay cắm rễ sâu, tinh giản lối sống và lọc kỹ thứ đáng mang theo.',
+  'year:general:balanced': 'Giữ nhịp tiến đều qua từng quý và tinh chỉnh mềm theo phản hồi thực tế.',
+  'year:other:first': 'Biến trăn trở này thành lộ trình chuyển hóa rõ ràng qua từng quý.',
+  'year:other:second': 'Cho vấn đề đủ thời gian chín muồi qua các mùa thay vì chốt non.',
+  'year:other:balanced': 'Đặt câu chuyện lên tầm nhìn cả năm để chọn phương án thanh thản nhất.',
 };
 
-/// 4 horizons × 7 categories × 3 leans = 84 distinct, native Vietnamese macro
-/// pitfalls (zero forbidden words, zero intraday phrases).
-const Map<String, String> _viMacroAvoid = <String, String>{
-  // === WEEK ===
-  'week:career:first': 'Ôm thêm quá nhiều đầu việc phụ ngoài kế hoạch tuần làm phân tán sức tập trung vào mục tiêu chính.',
-  'week:career:second': 'Vội vàng cam kết tiến độ quá sát khi các khâu phối hợp trong tuần chưa thực sự thông suốt.',
-  'week:career:balanced': 'Thay đổi thứ tự ưu tiên liên tục giữa tuần khiến công việc dang dở ở nhiều đầu mối.',
-  'week:money:first': 'Chi tiêu vượt kế hoạch tuần vì tâm lý phấn khởi nhất thời mà bỏ qua nguyên tắc dự trù.',
-  'week:money:second': 'Quyết định xuất ngân sách lớn một cách vội vã trong tuần khi chưa kiểm chứng kỹ thông tin.',
-  'week:money:balanced': 'Bỏ quên việc ghi nhận các khoản chi lặt vặt khiến cân đối nguồn lực cuối tuần bị lệch nhịp.',
-  'week:love:first': 'Áp đặt kỳ vọng quá nhanh khiến nhịp cảm xúc tự nhiên trong tuần trở nên gượng gạo.',
-  'week:love:second': 'Giữ im lặng căng thẳng hoặc suy diễn quá đà về những chi tiết nhỏ nhặt trong tuần.',
-  'week:love:balanced': 'Để áp lực công việc lấn át hoàn toàn sự hiện diện ấm áp dành cho người thân thương.',
-  'week:study:first': 'Học dàn trải quá nhiều nguồn tài liệu cùng lúc trong tuần dẫn tới quá tải và khó ghi nhớ sâu.',
-  'week:study:second': 'Trì hoãn lịch ôn tập rồi dồn khối lượng lớn vào một buổi khiến tâm trí mệt mỏi.',
-  'week:study:balanced': 'Chỉ đọc lướt bề mặt mà thiếu bước tự tổng kết lại kiến thức cốt lõi cuối tuần.',
-  'week:friends:first': 'Hứa hẹn tham gia quá nhiều cuộc hẹn trong tuần vượt quá quỹ thời gian và năng lượng của bạn.',
-  'week:friends:second': 'Cuốn vào những câu chuyện thị phi hoặc so sánh không cần thiết làm hao tổn sự bình tâm.',
-  'week:friends:balanced': 'Ngại nêu rõ giới hạn cá nhân khiến bản thân rơi vào thế bị động trong giao tiếp tuần này.',
-  'week:general:first': 'Đốt cháy giai đoạn vì nóng lòng thấy kết quả ngay trong vài ngày đầu tuần.',
-  'week:general:second': 'Tự tạo áp lực cầu toàn quá mức khi nhịp năng lượng tuần đang cần sự thư thả vừa phải.',
-  'week:general:balanced': 'Để những xao nhãng vụn vặt cắt vụn lịch trình và làm mất cảm giác chủ động cả tuần.',
-  'week:other:first': 'Vội vàng chốt hạ hướng đi ngay khi mới chỉ nghe thông tin từ một phía trong tuần.',
-  'week:other:second': 'Quẩn quanh lo âu mà không viết ra các phương án cụ thể để nhìn nhận khách quan hơn.',
-  'week:other:balanced': 'Để ý kiến trái chiều bên ngoài làm lung lay tiêu chí cốt lõi bạn đã đặt ra.',
+/// Crisp, direct, mobile-friendly Vietnamese macro pitfalls (4×7×3 = 84 distinct).
+const Map<String, String> _viShortAvoid = <String, String>{
+  'week:career:first': 'Ôm thêm việc phụ ngoài kế hoạch làm loãng mục tiêu chính',
+  'week:career:second': 'Hứa tiến độ quá gắt khi khâu phối hợp tuần chưa trôi',
+  'week:career:balanced': 'Đổi thứ tự ưu tiên giữa tuần khiến việc nào cũng dở dang',
+  'week:money:first': 'Chi quá tay vì hưng phấn nhất thời mà phá khung dự trù',
+  'week:money:second': 'Xuất ngân sách lớn vội vã khi chưa kiểm chứng kỹ',
+  'week:money:balanced': 'Bỏ sót khoản chi lặt vặt làm lệch cân đối cuối tuần',
+  'week:love:first': 'Đẩy nhịp cảm xúc quá nhanh khiến đối phương thấy áp lực',
+  'week:love:second': 'Im lặng căng thẳng hoặc suy diễn quá đà chuyện nhỏ',
+  'week:love:balanced': 'Để bận rộn cuốn mất sự hiện diện ấm áp bên người thân',
+  'week:study:first': 'Học dàn trải quá nhiều nguồn cùng lúc làm rối trí',
+  'week:study:second': 'Đẩy hết bài vở sang cuối tuần rồi học trong mệt mỏi',
+  'week:study:balanced': 'Đọc lướt qua loa mà không tự tóm lại ý cốt lõi',
+  'week:friends:first': 'Nhận quá nhiều lịch hẹn vượt quá quỹ năng lượng tuần',
+  'week:friends:second': 'Cuốn vào chuyện thị phi hay so sánh vô ích',
+  'week:friends:balanced': 'Ngại nói rõ giới hạn khiến bản thân bị động',
+  'week:general:first': 'Đốt giai đoạn vì nóng lòng muốn thấy kết quả ngay',
+  'week:general:second': 'Tự ép mình cầu toàn quá mức khi tuần cần nhịp nhẹ',
+  'week:general:balanced': 'Để xao nhãng nhỏ cắt vụn lịch trình cả tuần',
+  'week:other:first': 'Chốt vội khi mới nghe thông tin từ một phía',
+  'week:other:second': 'Loay hoay lo âu mà không viết rõ phương án',
+  'week:other:balanced': 'Để ý kiến ồn ào bên ngoài làm lệch chuẩn của mình',
 
-  // === MONTH ===
-  'month:career:first': 'Chủ quan trước đà thuận của tháng mà bỏ lơi khâu kiểm tra chất lượng và phối hợp đội ngũ.',
-  'month:career:second': 'Bứt phá vội vàng bằng những bước đi thiếu nền tảng chỉ vì sốt ruột trước tốc độ của người khác.',
-  'month:career:balanced': 'Để các việc phát sinh nhỏ lẻ chiếm hết quỹ thời gian tháng mà không có cột mốc hoàn thành rõ ràng.',
-  'month:money:first': 'Nới lỏng kỷ luật ngân sách tháng hoặc chạy theo xu hướng hào nhoáng thiếu giá trị bền vững.',
-  'month:money:second': 'Bị cuốn vào những lời mời chào hấp dẫn bề ngoài mà chưa thẩm định kỹ độ an toàn dài hạn.',
-  'month:money:balanced': 'Trì hoãn việc rà soát nguồn lực đến tận cuối tháng mới xử lý các khoản chênh lệch.',
-  'month:love:first': 'Để sự bận rộn cuốn đi mà quên nuôi dưỡng những khoảnh khắc lắng nghe chân thành trong tháng.',
-  'month:love:second': 'Đem những bực dọc dồn nén từ ngoài xã hội trút lên sự gắn kết thân thiết của mình.',
-  'month:love:balanced': 'Nửa vời trong thái độ bày tỏ khiến đối phương khó nắm bắt được mong muốn thật sự của bạn.',
-  'month:study:first': 'Đặt mục tiêu học tập tháng quá ôm đồm dẫn đến bỏ dở giữa chừng khi lịch trình bận rộn.',
-  'month:study:second': 'Nản chí sớm khi gặp phần kiến thức khó thay vì kiên nhẫn chia nhỏ để tháo gỡ dần.',
-  'month:study:balanced': 'Học theo cảm hứng thất thường làm đứt quãng mạch tích lũy kiến thức trong tháng.',
-  'month:friends:first': 'Tin tưởng quá nhanh vào những lời hứa xã giao chưa qua kiểm chứng thực tế.',
-  'month:friends:second': 'Khép mình quá mức hoặc giữ thành kiến cũ làm mất đi những cơ hội kết nối thiện lành.',
-  'month:friends:balanced': 'Cố gắng làm hài lòng tất cả mọi người trong tháng khiến bản thân đánh mất sự thoải mái tự nhiên.',
-  'month:general:first': 'Phân tán sức lực vào quá nhiều dự định mới cùng lúc làm loãng kết quả trọng tâm của tháng.',
-  'month:general:second': 'Nhìn một giai đoạn lắng nhịp như bước lùi thay vì cơ hội quý để chỉnh trang lại nội lực.',
-  'month:general:balanced': 'Bỏ qua việc tự nhìn lại giữa tháng khiến những lệch nhịp nhỏ tích tụ thành mệt mỏi.',
-  'month:other:first': 'Hành động theo sự hưng phấn nhất thời mà bỏ qua các bước chuẩn bị hậu cần thiết yếu.',
-  'month:other:second': 'Chần chừ kéo dài quá mức khiến bạn đánh mất cảm giác chủ động trước tình huống của mình.',
-  'month:other:balanced': 'Tìm kiếm sự đảm bảo tuyệt đối từ bên ngoài thay vì tự định hình tiêu chuẩn rõ ràng.',
+  'month:career:first': 'Chủ quan trước đà thuận mà lơ là khâu kiểm tra chất lượng',
+  'month:career:second': 'Nhảy bước vội vàng vì sốt ruột trước tốc độ người khác',
+  'month:career:balanced': 'Để việc vụn phát sinh nuốt trọn tháng mà không có mốc hoàn thành',
+  'month:money:first': 'Nới lỏng kỷ luật ngân sách để chạy theo thứ hào nhoáng ngắn hạn',
+  'month:money:second': 'Mềm lòng trước lời mời hấp dẫn bề ngoài mà thiếu kiểm chứng',
+  'month:money:balanced': 'Đợi sát cuối tháng mới rà lại các khoản lệch',
+  'month:love:first': 'Mải bận rộn mà quên dành thời gian lắng nghe chân thành',
+  'month:love:second': 'Đem áp lực bên ngoài trút lên sự gắn kết gần gũi nhất',
+  'month:love:balanced': 'Nửa vời trong cách bày tỏ khiến đối phương khó hiểu ý thật',
+  'month:study:first': 'Đặt giáo trình tháng quá ôm đồm rồi bỏ dở giữa chừng',
+  'month:study:second': 'Nản sớm khi chạm phần khó thay vì chia nhỏ gỡ dần',
+  'month:study:balanced': 'Học thất thường theo cảm hứng làm đứt mạch tích lũy',
+  'month:friends:first': 'Tin quá nhanh vào lời hứa xã giao chưa qua thực tế',
+  'month:friends:second': 'Giữ thành kiến cũ mà bỏ lỡ kết nối thiện lành',
+  'month:friends:balanced': 'Cố chiều lòng tất cả mọi người rồi tự thấy kiệt sức',
+  'month:general:first': 'Mở quá nhiều dự định mới cùng lúc làm loãng kết quả chính',
+  'month:general:second': 'Coi tháng lắng nhịp là thụt lùi thay vì lúc nạp lực',
+  'month:general:balanced': 'Bỏ qua bước tự soi lại giữa tháng khi nhịp bắt đầu lệch',
+  'month:other:first': 'Hành động theo hứng khởi thoáng qua mà thiếu khâu chuẩn bị',
+  'month:other:second': 'Chần chừ quá lâu đến mức đánh mất quyền chủ động',
+  'month:other:balanced': 'Đòi bảo chứng tuyệt đối từ bên ngoài trước khi tự định chuẩn',
 
-  // === QUARTER ===
-  'quarter:career:first': 'Mở rộng quá nhiều mặt trận sự nghiệp trong cùng một quý khi nguồn lực cốt lõi chưa kịp theo sát.',
-  'quarter:career:second': 'Nóng vội thay đổi cấu trúc công việc lớn khi chưa chuẩn bị đầy đủ phương án chuyển tiếp an toàn.',
-  'quarter:career:balanced': 'Duy trì những quy trình kém hiệu quả suốt cả quý chỉ vì ngại đối diện với bước tinh chỉnh cần thiết.',
-  'quarter:money:first': 'Đánh đổi sự ổn định dài hạn của nguồn lực lấy những bước tăng trưởng thiếu nền tảng vững chắc.',
-  'quarter:money:second': 'Ràng buộc nguồn lực vào các cam kết thiếu minh bạch hoặc vượt quá biên độ chịu đựng của quý.',
-  'quarter:money:balanced': 'Thiếu kế hoạch dự phòng cho các biến động theo mùa khiến ngân sách quý rơi vào thế bị động.',
-  'quarter:love:first': 'Xem nhẹ những tín hiệu nhỏ về cảm xúc khiến khoảng cách âm thầm lớn dần qua từng tháng trong quý.',
-  'quarter:love:second': 'Phản ứng cứng nhắc hoặc phòng vệ quá mức khi cả hai đang cần sự bao dung để hiểu nhau hơn.',
-  'quarter:love:balanced': 'Để sự quen thuộc làm nhạt đi ý thức chăm chút cho đời sống tinh thần chung suốt quý.',
-  'quarter:study:first': 'Chạy theo số lượng chứng chỉ hay đầu sách trong quý mà bỏ quên khả năng vận dụng thực chất.',
-  'quarter:study:second': 'Tự cô lập khi gặp vướng mắc chuyên môn thay vì chủ động hỏi ý kiến người giàu kinh nghiệm.',
-  'quarter:study:balanced': 'Đổi chủ đề học tập liên tục giữa quý khiến công sức tích lũy không kịp tạo thành chiều sâu.',
-  'quarter:friends:first': 'Xây dựng kỳ vọng quá cao vào các mối hợp tác mới khi chưa đủ thời gian thử thách chữ tín.',
-  'quarter:friends:second': 'Duy trì những vòng kết nối tiêu hao năng lượng suốt cả quý chỉ vì tâm lý nể nang.',
-  'quarter:friends:balanced': 'Thiếu sự chủ động giữ liên lạc khiến những mối quan hệ quý giá dần nguội lạnh theo thời gian.',
-  'quarter:general:first': 'Đẩy nhịp sống lên quá căng liên tục suốt quý mà không chừa khoảng nghỉ phục hồi sức bền.',
-  'quarter:general:second': 'Bi quan trước tốc độ chuyển biến chậm mà từ bỏ những nền tảng tốt đẹp đang hình thành.',
-  'quarter:general:balanced': 'Thiếu một trục ưu tiên rõ ràng khiến ba tháng trôi qua bận rộn nhưng khó đọng lại thành tựu rõ nét.',
-  'quarter:other:first': 'Bỏ qua các dấu hiệu cảnh báo sớm vì quá tin vào kịch bản thuận lợi ban đầu.',
-  'quarter:other:second': 'Để nỗi lo mơ hồ kéo dài xuyên suốt quý mà không tách bạch phần kiểm soát được và phần cần buông.',
-  'quarter:other:balanced': 'Chờ đợi hoàn cảnh bên ngoài tự thay đổi mà không chủ động điều chỉnh cách tiếp cận của mình.',
+  'quarter:career:first': 'Mở quá nhiều mặt trận trong một quý khi sức lõi chưa kịp theo',
+  'quarter:career:second': 'Đổi cấu trúc công việc đột ngột khi chưa có cầu chuyển tiếp',
+  'quarter:career:balanced': 'Giữ mãi quy trình cồng kềnh chỉ vì ngại sửa sớm',
+  'quarter:money:first': 'Đánh đổi độ an toàn dài hạn lấy nhịp tăng mỏng nền',
+  'quarter:money:second': 'Trói nguồn lực vào thỏa thuận mập mờ vượt sức chịu quý',
+  'quarter:money:balanced': 'Thiếu khoản đệm mùa khiến kế hoạch quý dễ bị động',
+  'quarter:love:first': 'Bỏ qua tín hiệu cảm xúc nhỏ để khoảng cách lớn dần theo tháng',
+  'quarter:love:second': 'Phòng vệ cứng nhắc khi cả hai đang cần sự bao dung',
+  'quarter:love:balanced': 'Để sự quen thuộc làm nhạt đi sự chăm chút tinh thần',
+  'quarter:study:first': 'Chạy theo số lượng đầu sách mà thiếu độ ngấm thực hành',
+  'quarter:study:second': 'Tự xoay xở một mình khi vướng thay vì hỏi người có kinh nghiệm',
+  'quarter:study:balanced': 'Đổi hướng học giữa quý trước khi kịp tạo chiều sâu',
+  'quarter:friends:first': 'Kỳ vọng quá cao ở mối hợp tác mới chưa thử lửa chữ tín',
+  'quarter:friends:second': 'Giữ các vòng kết nối tiêu hao suốt quý vì nể nang',
+  'quarter:friends:balanced': 'Lơ là liên lạc khiến tình bạn quý nguội dần',
+  'quarter:general:first': 'Chạy căng liên tục suốt quý mà không chừa nhịp hồi sức',
+  'quarter:general:second': 'Nản vì tiến độ chậm mà bỏ dở nền tảng đang thành hình',
+  'quarter:general:balanced': 'Bận rộn cả quý nhưng không đọng lại cột mốc rõ rệt',
+  'quarter:other:first': 'Phớt lờ dấu hiệu cảnh báo sớm vì quá tin kịch bản đẹp',
+  'quarter:other:second': 'Ôm nỗi lo mơ hồ cả quý mà không tách việc kiểm soát được',
+  'quarter:other:balanced': 'Ngồi đợi hoàn cảnh tự đổi mà không chỉnh cách tiếp cận',
 
-  // === YEAR ===
-  'year:career:first': 'Tự mãn với những bước tiến đầu năm mà bỏ quên chiến lược nâng cấp năng lực cho chặng đường dài.',
-  'year:career:second': 'Hấp tấp rẽ hướng sự nghiệp trong cảm xúc bức bối nhất thời khi chưa xây đủ bệ phóng dự phòng.',
-  'year:career:balanced': 'Ôm giữ quá nhiều vai trò phân tán suốt năm làm mờ đi thế mạnh chuyên môn sắc bén nhất của bạn.',
-  'year:money:first': 'Chạy theo nhịp mở rộng nóng vội vượt quá khả năng kiểm soát bền vững của cấu trúc nguồn lực.',
-  'year:money:second': 'Đặt toàn bộ nguồn lực vào một lựa chọn thiếu kiểm chứng hoặc lơ là kỷ luật tích lũy dài hạn.',
-  'year:money:balanced': 'Thiếu rà soát định kỳ theo từng quý khiến kế hoạch nguồn lực năm bị trượt khỏi quỹ đạo ban đầu.',
-  'year:love:first': 'Chủ quan cho rằng sự gắn bó bền lâu sẽ tự duy trì mà không cần kiên nhẫn lắng nghe và làm mới qua từng chặng.',
-  'year:love:second': 'Mang theo những tổn thương hoặc định kiến từ quá khứ làm rào cản cho sự cởi mở chân thành trong năm.',
-  'year:love:balanced': 'Tránh né những cuộc trò chuyện sâu về giá trị sống chung khiến khác biệt nhỏ kéo dài suốt cả năm.',
-  'year:study:first': 'Đặt kế hoạch học hỏi năm quá dàn trải khiến năng lượng bị chia nhỏ và khó đạt độ tinh thông thực sự.',
-  'year:study:second': 'Đánh giá thấp sức mạnh của sự tích lũy bền bỉ đều đặn mà chỉ chờ đợi cảm hứng bất chợt.',
-  'year:study:balanced': 'Học nhiều nhưng ngại bước ra thực hành kiểm chứng khiến tri thức dừng lại ở mức lý thuyết.',
-  'year:friends:first': 'Mở rộng giao tiếp ồ ạt mà thiếu sự chọn lọc giá trị cốt lõi dẫn tới những hiểu lầm không đáng có.',
-  'year:friends:second': 'Cố níu kéo những mối liên kết đã lệch hẳn nhịp sống khiến tinh thần nặng nề xuyên suốt năm.',
-  'year:friends:balanced': 'Để sự bận rộn dài ngày làm gián đoạn việc chăm sóc những tình bạn tri kỷ đáng trân trọng.',
-  'year:general:first': 'Dồn sức quá mức vào mục tiêu ngắn hạn mà đánh mất sự cân bằng thể chất và bình an lâu dài.',
-  'year:general:second': 'Sốt ruột so sánh chặng đường của mình với tốc độ của người khác trong một năm cần xây rễ sâu.',
-  'year:general:balanced': 'Trôi theo quán tính thói quen cũ mà không định kỳ dừng lại rà soát hướng đi lớn của cả năm.',
-  'year:other:first': 'Quyết định những bước ngoặt dài hạn dựa trên áp lực bên ngoài thay vì sự chín muồi từ bên trong.',
-  'year:other:second': 'Đóng khung bản thân trong nỗi sợ sai lầm khiến những cơ hội chuyển hóa quý giá của năm trôi qua.',
-  'year:other:balanced': 'Để câu chuyện chưa ngã ngũ tiêu tốn tâm trí triền miên mà không đặt mốc đánh giá rõ ràng.',
+  'year:career:first': 'Tự mãn với thắng lợi đầu năm mà quên nâng cấp năng lực dài hạn',
+  'year:career:second': 'Rẽ hướng sự nghiệp trong lúc bức bối khi chưa đủ bệ phóng',
+  'year:career:balanced': 'Ôm quá nhiều vai trò rời rạc làm mờ thế mạnh sắc nhất',
+  'year:money:first': 'Mở rộng nguồn lực quá nóng vượt ngưỡng kiểm soát bền vững',
+  'year:money:second': 'Dồn hết vào một cửa thiếu kiểm chứng hoặc bỏ thói quen tích lũy',
+  'year:money:balanced': 'Quên rà lại mỗi quý khiến kế hoạch năm trượt quỹ đạo',
+  'year:love:first': 'Đinh ninh gắn bó sẽ tự bền mà ít chăm chút qua từng chặng',
+  'year:love:second': 'Mang vết xước cũ làm rào chắn cho sự cởi mở chân thành',
+  'year:love:balanced': 'Né cuộc trò chuyện sâu về giá trị chung để khác biệt kéo dài',
+  'year:study:first': 'Lên danh sách học quá dàn trải khiến công sức bị chia mỏng',
+  'year:study:second': 'Coi nhẹ sức mạnh tích lũy đều tay mà chỉ đợi cảm hứng bất chợt',
+  'year:study:balanced': 'Học nhiều lý thuyết nhưng ngại va chạm thực tế',
+  'year:friends:first': 'Mở rộng quan hệ ồ ạt thiếu chọn lọc dẫn tới hiểu nhầm',
+  'year:friends:second': 'Níu giữ những kết nối đã lệch hẳn nhịp sống khiến lòng nặng',
+  'year:friends:balanced': 'Để bận rộn dài ngày làm đứt mạch chăm sóc bạn tri kỷ',
+  'year:general:first': 'Chạy theo cường độ ngắn hạn mà hao hụt sức khỏe và bình an',
+  'year:general:second': 'So sánh năm cắm rễ của mình với cú chạy nước rút của người khác',
+  'year:general:balanced': 'Trôi theo quán tính cũ mà không định kỳ chỉnh lại hướng lớn',
+  'year:other:first': 'Chốt bước ngoặt lớn theo áp lực ngoài khi bên trong chưa chín',
+  'year:other:second': 'Để nỗi sợ sai làm đóng băng cơ hội chuyển hóa đáng giá',
+  'year:other:balanced': 'Để chuyện dang dở rút cạn tâm trí suốt năm mà không đặt mốc chốt',
 };

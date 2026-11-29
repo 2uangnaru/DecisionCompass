@@ -394,8 +394,8 @@
   "periodQuarter": "本季",
   "periodYear": "今年",
   "periodLongTermLabel": "长期",
-  "luckyTimesWeek": "本周运势最佳日",
-  "luckyTimesMonth": "本月运势最佳时段",
+  "luckyTimesWeek": "运势最佳日",
+  "luckyTimesMonth": "运势最佳时段",
   "luckyTimesQuarter": "本季关键佳期",
-  "luckyTimesYear": "今年运势高峰月"
+  "luckyTimesYear": "运势高峰月"
 }

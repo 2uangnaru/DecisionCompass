@@ -544,8 +544,8 @@
   "periodQuarter": "Quarter",
   "periodYear": "Year",
   "periodLongTermLabel": "LONG-TERM",
-  "luckyTimesWeek": "Strongest days this week",
-  "luckyTimesMonth": "Strongest windows this month",
-  "luckyTimesQuarter": "Peak periods this quarter",
-  "luckyTimesYear": "Peak months this year"
+  "luckyTimesWeek": "Peak days",
+  "luckyTimesMonth": "Peak periods",
+  "luckyTimesQuarter": "Peak phases",
+  "luckyTimesYear": "Peak months"
 }

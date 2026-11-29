@@ -394,8 +394,8 @@
   "periodQuarter": "분기",
   "periodYear": "올해",
   "periodLongTermLabel": "장기",
-  "luckyTimesWeek": "이번 주 가장 좋은 날",
-  "luckyTimesMonth": "이번 달 가장 좋은 시기",
-  "luckyTimesQuarter": "이번 분기 핵심 시기",
-  "luckyTimesYear": "올해 가장 빛나는 달"
+  "luckyTimesWeek": "가장 좋은 날",
+  "luckyTimesMonth": "가장 좋은 시기",
+  "luckyTimesQuarter": "분기 핵심 시기",
+  "luckyTimesYear": "가장 빛나는 달"
 }

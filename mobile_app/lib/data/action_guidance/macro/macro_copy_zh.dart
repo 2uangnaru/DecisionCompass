@@ -314,14 +314,14 @@ class MacroCopyZh extends MacroCopyPack {
       _ => '今年',
     };
     final conv = switch (profile.convergence) {
-      'high' => '综合八字、紫微、星象与流年周期的高度共振，$u格局指向十分明晰',
-      'moderate' => '多重命理维度在$u汇聚出一条清晰主线，局部微调即可顺势而行',
-      _ => '$u各层运势呈现出机遇与考验交织之象，重在审时度势、稳扎稳打',
+      'high' => '结论清晰：$u多重信号高度一致',
+      'moderate' => '结论明确：$u主线已见分明',
+      _ => '结论直白：$u机遇与考验并行',
     };
     final strength = switch (profile.dayMasterStrength) {
-      'strong' => '身强能任事',
-      'weak' => '宜先养底气',
-      _ => '气局中和稳健',
+      'strong' => '底气足可主动掌舵',
+      'weak' => '先稳底盘再发力',
+      _ => '气局平衡好调节奏',
     };
     final cat = switch (category) {
       ReadingCategory.career => '事业布局',

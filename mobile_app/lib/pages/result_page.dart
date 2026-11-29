@@ -638,11 +638,6 @@ class _ResultPageState extends State<ResultPage>
                               ? _watchAdForGuidance
                               : null),
                   ),
-                  if (_period != TimePeriod.now &&
-                      reading.luckyWindows.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    _LuckyWindows(reading: reading, period: _period),
-                  ],
                   if (_period.isMacroHorizon &&
                       resolvedGuidance.conclusion != null &&
                       resolvedGuidance.conclusion!.isNotEmpty) ...[
@@ -651,6 +646,11 @@ class _ResultPageState extends State<ResultPage>
                       title: resolvedGuidance.conclusionTitle ?? '',
                       conclusion: resolvedGuidance.conclusion!,
                     ),
+                  ],
+                  if (_period != TimePeriod.now &&
+                      reading.luckyWindows.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    _LuckyWindows(reading: reading, period: _period),
                   ],
                 ];
               }(),
@@ -1316,11 +1316,16 @@ class _LuckyWindows extends StatelessWidget {
           if (heading != null)
             Text(heading, style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 16),
-          ...reading.luckyWindows
-              .take(2)
-              .map(
-                (window) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+          ...() {
+            final topWindows = reading.luckyWindows.take(2).toList();
+            return [
+              for (var i = 0; i < topWindows.length; i++)
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: (period.isMacroHorizon && i == topWindows.length - 1)
+                        ? 0
+                        : 10,
+                  ),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -1340,10 +1345,12 @@ class _LuckyWindows extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(_windowRangeText(localeName, window)),
+                          child: Text(
+                            _windowRangeText(localeName, topWindows[i]),
+                          ),
                         ),
                         Text(
-                          '${formatWholeNumber(localeName, window.score.round())}%',
+                          '${formatWholeNumber(localeName, topWindows[i].score.round())}%',
                           style: TextStyle(
                             color: period.isMacroHorizon
                                 ? const Color(0xFFFFE8A3)
@@ -1355,14 +1362,16 @@ class _LuckyWindows extends StatelessWidget {
                     ),
                   ),
                 ),
-              ),
-          // Immediately under the windows, on the same view as the numbers.
-          Text(
-            l10n.luckyTimesCaveat,
-            key: const Key('result_lucky_times_caveat'),
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: CompassColors.muted),
-          ),
+            ];
+          }(),
+          // Caveat applies to intraday hourly slots; omit on macro horizons.
+          if (!period.isMacroHorizon)
+            Text(
+              l10n.luckyTimesCaveat,
+              key: const Key('result_lucky_times_caveat'),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: CompassColors.muted),
+            ),
         ],
       ),
     );

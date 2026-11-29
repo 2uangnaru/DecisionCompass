@@ -1383,16 +1383,16 @@ class AppLocalizationsHi extends AppLocalizations {
   String get periodLongTermLabel => 'दीर्घकालिक';
 
   @override
-  String get luckyTimesWeek => 'इस सप्ताह के सबसे अनुकूल दिन';
+  String get luckyTimesWeek => 'प्रमुख अनुकूल दिन';
 
   @override
-  String get luckyTimesMonth => 'इस माह के सबसे अनुकूल चरण';
+  String get luckyTimesMonth => 'प्रमुख अनुकूल चरण';
 
   @override
-  String get luckyTimesQuarter => 'इस तिमाही के प्रमुख कालखंड';
+  String get luckyTimesQuarter => 'तिमाही के शुभ चरण';
 
   @override
-  String get luckyTimesYear => 'इस वर्ष के सबसे अनुकूल महीने';
+  String get luckyTimesYear => 'वर्ष के शुभ महीने';
 }
 
 /// The translations for Hindi, as used in India (`hi_IN`).
@@ -2773,14 +2773,14 @@ class AppLocalizationsHiIn extends AppLocalizationsHi {
   String get periodLongTermLabel => 'दीर्घकालिक';
 
   @override
-  String get luckyTimesWeek => 'इस सप्ताह के सबसे अनुकूल दिन';
+  String get luckyTimesWeek => 'प्रमुख अनुकूल दिन';
 
   @override
-  String get luckyTimesMonth => 'इस माह के सबसे अनुकूल चरण';
+  String get luckyTimesMonth => 'प्रमुख अनुकूल चरण';
 
   @override
-  String get luckyTimesQuarter => 'इस तिमाही के प्रमुख कालखंड';
+  String get luckyTimesQuarter => 'तिमाही के शुभ चरण';
 
   @override
-  String get luckyTimesYear => 'इस वर्ष के सबसे अनुकूल महीने';
+  String get luckyTimesYear => 'वर्ष के शुभ महीने';
 }

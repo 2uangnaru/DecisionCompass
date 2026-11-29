@@ -472,48 +472,42 @@ class MacroCopyEn extends MacroCopyPack {
   }) {
     final core = _enMacroAvoid['${period.wireValue}:${category.wireValue}:${lean.name}'] ??
         _enMacroAvoid['${period.wireValue}:general:${lean.name}']!;
-    final friction = _frictionNote(profile, mode, lean);
-    final modeGuard = switch (mode) {
-      DecisionMode.yesNo => 'Do not let external pressure blur your yes-or-no standard',
-      DecisionMode.actWait => 'Do not confuse purposeful patience with passive stalling',
-      DecisionMode.advanceRetreat => 'Do not push past sustainable bandwidth or retreat from passing noise',
-      DecisionMode.stayGo => 'Do not disrupt steady roots over brief restlessness',
-      DecisionMode.keepLetGo => 'Do not cling to outgrown routines that drain fresh momentum',
-      DecisionMode.commitWithdraw => 'Do not bind yourself to vague expectations lacking clear terms',
-      DecisionMode.leftRight => 'Do not let excessive silence or rushed speech skew your poise',
-      DecisionMode.reasonEmotion => 'Do not sever objective evidence from grounded intuitive awareness',
-      DecisionMode.confrontAvoid => 'Do not let momentary heat escalate manageable friction',
-      DecisionMode.forwardBackward => 'Do not skip calm midpoint review',
-    };
+    final cleanCore = core.endsWith('.') ? core.substring(0, core.length - 1) : core;
+    final cue = _shortFrictionCue(profile, mode);
     final cadence = switch (period) {
-      TimePeriod.week => '(avoid crowding key choices into the final stretch of the week).',
-      TimePeriod.month => '(avoid rushing early in the month and losing steady pace).',
-      TimePeriod.quarter => '(avoid scattering energy across too many competing priorities).',
-      _ => '(avoid abrupt mid-year pivots that break steady momentum).',
+      TimePeriod.week => '(avoid crowding key calls into week’s end).',
+      TimePeriod.month => '(avoid rushing early and stalling mid-month).',
+      TimePeriod.quarter => '(avoid scattering energy across too many fronts).',
+      _ => '(avoid mid-year pivots that break steady momentum).',
     };
-    return '$core $friction $modeGuard $cadence';
+    return '$cleanCore; $cue $cadence';
   }
 
-  String _frictionNote(MacroProfile profile, DecisionMode mode, CosmicLean lean) {
-    if (profile.mercuryRetrograde &&
-        (profile.horizon == 'week' || profile.horizon == 'month')) {
-      return 'Double-check schedules and written details carefully to prevent avoidable miscommunication.';
-    }
-    return switch (profile.planetArchetype) {
-      'saturn_structure' =>
-        'Watch for rigid perfectionism or over-controlling minor details when steady adaptability serves better.',
-      'jupiter_flow' =>
-        'Guard against over-promising when optimism makes ambitious timelines feel effortless.',
-      'mars_drive' =>
-        'Resist reactive impatience when sudden friction tempts you to force an unready move.',
-      'venus_harmony' =>
-        'Avoid smoothing over important boundaries just to preserve effortless surface harmony.',
-      'mercury_review' =>
-        'Verify assumptions twice rather than trusting informal verbal understandings.',
-      _ => lean == CosmicLean.first
-          ? 'Guard against complacency when smooth traction makes details feel effortless.'
-          : 'Avoid mistaking wise caution for self-doubt or total withdrawal.',
+  String _shortFrictionCue(MacroProfile profile, DecisionMode mode) {
+    final chartCue = (profile.mercuryRetrograde &&
+            (profile.horizon == 'week' || profile.horizon == 'month'))
+        ? 'double-check dates and wording'
+        : switch (profile.planetArchetype) {
+            'saturn_structure' => 'watch for rigid perfectionism',
+            'jupiter_flow' => 'avoid over-promising on hype',
+            'mars_drive' => 'check impatient reactions under friction',
+            'venus_harmony' => 'keep firm boundaries beneath warmth',
+            'mercury_review' => 'verify terms twice before signing off',
+            _ => 'stay alert to subtle details',
+          };
+    final modeCue = switch (mode) {
+      DecisionMode.yesNo => 'and ignore outside pressure',
+      DecisionMode.actWait => 'and never confuse patience with stalling',
+      DecisionMode.advanceRetreat => 'and respect sustainable pace',
+      DecisionMode.stayGo => 'and avoid uprooting solid ground on impulse',
+      DecisionMode.keepLetGo => 'and drop spent habits cleanly',
+      DecisionMode.commitWithdraw => 'and steer clear of vague terms',
+      DecisionMode.leftRight => 'and balance listening with speaking up',
+      DecisionMode.reasonEmotion => 'and pair clear facts with honest instinct',
+      DecisionMode.confrontAvoid => 'and keep heat out of small friction',
+      DecisionMode.forwardBackward => 'and keep midpoint reviews intact',
     };
+    return '$chartCue $modeCue';
   }
 
   @override
@@ -536,35 +530,32 @@ class MacroCopyEn extends MacroCopyPack {
       _ => 'this year',
     };
     final convLead = switch (profile.convergence) {
-      'high' =>
-        'High convergence across Eastern pillars, planetary transits, and personal cycles gives $unit an unmistakably clear direction',
-      'moderate' =>
-        'Most chart layers across $unit align around one primary current with minor checkpoints along the way',
-      _ =>
-        'Multiple cross-currents meet during $unit, rewarding composed pacing over all-or-nothing swings',
+      'high' => 'Bottom line: your signals converge strongly $unit',
+      'moderate' => 'Bottom line: the core current $unit leans clearly',
+      _ => 'Bottom line: $unit blends real openings with real tests',
     };
     final catFocus = switch (category) {
-      ReadingCategory.career => 'professional standing',
-      ReadingCategory.money => 'resource architecture',
-      ReadingCategory.love => 'emotional depth',
-      ReadingCategory.study => 'lasting mastery',
-      ReadingCategory.friends => 'trusted alliances',
-      ReadingCategory.general => 'overall trajectory',
-      ReadingCategory.other => 'this central question',
+      ReadingCategory.career => 'career',
+      ReadingCategory.money => 'resources',
+      ReadingCategory.love => 'affection',
+      ReadingCategory.study => 'learning',
+      ReadingCategory.friends => 'alliances',
+      ReadingCategory.general => 'priorities',
+      ReadingCategory.other => 'this choice',
     };
     final verdict = _conclusionVerdict(mode, lean, period);
     final compass = switch (profile.cycleArchetype) {
-      1 => 'Your compass for $catFocus $unit is clean initiation around one flagship priority.',
-      2 => 'Your compass for $catFocus $unit is patient dialogue and steady reciprocity.',
-      3 => 'Your compass for $catFocus $unit is turning authentic expression into visible traction.',
-      4 => 'Your compass for $catFocus $unit is building repeatable systems that hold under load.',
-      5 => 'Your compass for $catFocus $unit is agile adaptation without losing your center.',
-      6 => 'Your compass for $catFocus $unit is dependable stewardship that deepens mutual trust.',
-      7 => 'Your compass for $catFocus $unit is quiet discernment and thorough verification.',
-      8 => 'Your compass for $catFocus $unit is disciplined execution aimed at durable results.',
-      _ => 'Your compass for $catFocus $unit is graceful simplification that clears room for renewal.',
+      1 => 'Keep $catFocus sharp around one clean start and lean into the peak windows below.',
+      2 => 'Use patient dialogue to build trust in $catFocus around the peak windows below.',
+      3 => 'Turn ideas into visible output in $catFocus during the bright windows below.',
+      4 => 'Lock down fundamentals in $catFocus and push big moves into the windows below.',
+      5 => 'Stay nimble in $catFocus to catch the cleanest shift in the windows below.',
+      6 => 'Honor steady follow-through in $catFocus and time key steps to the windows below.',
+      7 => 'Verify deeply in $catFocus first, then commit during the peak windows below.',
+      8 => 'Focus $catFocus on measurable results and harvest at the peak windows below.',
+      _ => 'Simplify $catFocus cleanly so fresh momentum lands in the bright windows below.',
     };
-    return '$convLead: $verdict. $compass';
+    return '$convLead — $verdict. $compass';
   }
 
   String _conclusionVerdict(

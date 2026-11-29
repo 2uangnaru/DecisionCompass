@@ -1372,14 +1372,14 @@ class AppLocalizationsTh extends AppLocalizations {
   String get periodLongTermLabel => 'ระยะยาว';
 
   @override
-  String get luckyTimesWeek => 'วันที่โดดเด่นที่สุดในสัปดาห์นี้';
+  String get luckyTimesWeek => 'วันที่โดดเด่นที่สุด';
 
   @override
-  String get luckyTimesMonth => 'ช่วงเวลาที่โดดเด่นที่สุดในเดือนนี้';
+  String get luckyTimesMonth => 'ช่วงเวลาที่โดดเด่นที่สุด';
 
   @override
-  String get luckyTimesQuarter => 'ช่วงเด่นที่สุดในไตรมาสนี้';
+  String get luckyTimesQuarter => 'ช่วงเด่นประจำไตรมาส';
 
   @override
-  String get luckyTimesYear => 'เดือนที่โดดเด่นที่สุดในปีนี้';
+  String get luckyTimesYear => 'เดือนที่โดดเด่นที่สุด';
 }

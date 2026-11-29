@@ -305,9 +305,9 @@ class MacroCopyEs extends MacroCopyPack {
       _ => 'este año',
     };
     final conv = switch (profile.convergence) {
-      'high' => 'La alta convergencia entre tus ciclos planetarios, pilares temporales y ritmo personal traza un rumbo muy claro para $u',
-      'moderate' => 'La mayoría de las capas de tu carta en $u apuntan hacia un mismo eje central con ajustes puntuales',
-      _ => 'En $u confluyen impulsos de apertura y pruebas de temple, por lo que dosificar el esfuerzo será decisivo',
+      'high' => 'En síntesis: tus señales coinciden con claridad en $u',
+      'moderate' => 'En síntesis: la corriente principal de $u es clara',
+      _ => 'En síntesis: $u mezcla aperturas reales con pruebas de pulso',
     };
     final cat = switch (category) {
       ReadingCategory.career => 'tu proyección profesional',

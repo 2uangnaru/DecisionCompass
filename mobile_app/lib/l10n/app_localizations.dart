@@ -2484,25 +2484,25 @@ abstract class AppLocalizations {
   /// No description provided for @luckyTimesWeek.
   ///
   /// In en, this message translates to:
-  /// **'Strongest days this week'**
+  /// **'Peak days'**
   String get luckyTimesWeek;
 
   /// No description provided for @luckyTimesMonth.
   ///
   /// In en, this message translates to:
-  /// **'Strongest windows this month'**
+  /// **'Peak periods'**
   String get luckyTimesMonth;
 
   /// No description provided for @luckyTimesQuarter.
   ///
   /// In en, this message translates to:
-  /// **'Peak periods this quarter'**
+  /// **'Peak phases'**
   String get luckyTimesQuarter;
 
   /// No description provided for @luckyTimesYear.
   ///
   /// In en, this message translates to:
-  /// **'Peak months this year'**
+  /// **'Peak months'**
   String get luckyTimesYear;
 }
 

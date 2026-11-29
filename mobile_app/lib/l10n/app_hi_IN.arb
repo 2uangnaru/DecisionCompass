@@ -394,8 +394,8 @@
   "periodQuarter": "तिमाही",
   "periodYear": "वर्ष",
   "periodLongTermLabel": "दीर्घकालिक",
-  "luckyTimesWeek": "इस सप्ताह के सबसे अनुकूल दिन",
-  "luckyTimesMonth": "इस माह के सबसे अनुकूल चरण",
-  "luckyTimesQuarter": "इस तिमाही के प्रमुख कालखंड",
-  "luckyTimesYear": "इस वर्ष के सबसे अनुकूल महीने"
+  "luckyTimesWeek": "प्रमुख अनुकूल दिन",
+  "luckyTimesMonth": "प्रमुख अनुकूल चरण",
+  "luckyTimesQuarter": "तिमाही के शुभ चरण",
+  "luckyTimesYear": "वर्ष के शुभ महीने"
 }

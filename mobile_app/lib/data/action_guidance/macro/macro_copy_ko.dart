@@ -309,9 +309,9 @@ class MacroCopyKo extends MacroCopyPack {
       _ => '올해',
     };
     final conv = switch (profile.convergence) {
-      'high' => '명리·자미·점성·개인 주기가 높은 일치도를 보이며 $u의 핵심 방향이 또렷하게 드러납니다',
-      'moderate' => '$u의 주요 운세 층위가 하나의 큰 축으로 모이고 있어 완급을 지키면 순조롭습니다',
-      _ => '$u는 기회와 시험의 기운이 교차하므로 맥락을 읽으며 균형 있게 대응하는 것이 중요합니다',
+      'high' => '핵심 결론: $u 신호들이 한 방향으로 선명히 모입니다',
+      'moderate' => '핵심 결론: $u의 중심 흐름은 분명합니다',
+      _ => '핵심 결론: $u는 기회와 시험이 함께 움직입니다',
     };
     final cat = switch (category) {
       ReadingCategory.career => '직업적 도약',

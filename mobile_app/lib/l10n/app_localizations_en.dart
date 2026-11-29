@@ -1378,14 +1378,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get periodLongTermLabel => 'LONG-TERM';
 
   @override
-  String get luckyTimesWeek => 'Strongest days this week';
+  String get luckyTimesWeek => 'Peak days';
 
   @override
-  String get luckyTimesMonth => 'Strongest windows this month';
+  String get luckyTimesMonth => 'Peak periods';
 
   @override
-  String get luckyTimesQuarter => 'Peak periods this quarter';
+  String get luckyTimesQuarter => 'Peak phases';
 
   @override
-  String get luckyTimesYear => 'Peak months this year';
+  String get luckyTimesYear => 'Peak months';
 }

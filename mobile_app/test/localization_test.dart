@@ -388,7 +388,11 @@ void main() {
             expect(heading, isNot(contains('{')));
             headings.add(heading);
           }
-          expect(headings, hasLength(4), reason: locale.tag);
+          expect(
+            headings,
+            hasLength(TimePeriod.values.length - 1),
+            reason: locale.tag,
+          );
         }
       },
     );

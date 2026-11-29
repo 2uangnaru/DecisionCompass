@@ -1381,14 +1381,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get periodLongTermLabel => 'DÀI HẠN';
 
   @override
-  String get luckyTimesWeek => 'Những ngày vượng nhất tuần này';
+  String get luckyTimesWeek => 'Ngày vượng nhất';
 
   @override
-  String get luckyTimesMonth => 'Giai đoạn vượng nhất tháng này';
+  String get luckyTimesMonth => 'Giai đoạn vượng nhất';
 
   @override
-  String get luckyTimesQuarter => 'Nhịp vượng nhất quý này';
+  String get luckyTimesQuarter => 'Nhịp vượng nhất quý';
 
   @override
-  String get luckyTimesYear => 'Những tháng đỉnh cao năm nay';
+  String get luckyTimesYear => 'Tháng vượng nhất năm';
 }

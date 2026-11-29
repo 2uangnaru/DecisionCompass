@@ -309,9 +309,9 @@ class MacroCopyJa extends MacroCopyPack {
       _ => '今年',
     };
     final conv = switch (profile.convergence) {
-      'high' => '四柱・紫微・星回り・周期の各指標が高い一致を示し、$uの方向性は鮮明です',
-      'moderate' => '主要な運気の層が$uの一つの軸へ収束しており、要所を押さえるほど整います',
-      _ => '$uは追い風と試練が交差する局面の為、状況を見極めながら歩幅を整えるのが肝要です',
+      'high' => '要点として、$uは各指標が鮮明に揃っています',
+      'moderate' => '要点として、$uの主軸ははっきり定まっています',
+      _ => '要点として、$uは好機と試練が交差する局面です',
     };
     final cat = switch (category) {
       ReadingCategory.career => '仕事の軸',

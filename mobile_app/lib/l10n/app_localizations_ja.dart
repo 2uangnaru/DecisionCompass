@@ -1257,14 +1257,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get periodLongTermLabel => '長期';
 
   @override
-  String get luckyTimesWeek => '今週の好調な日';
+  String get luckyTimesWeek => '好調な日';
 
   @override
-  String get luckyTimesMonth => '今月の好調な期間';
+  String get luckyTimesMonth => '好調な期間';
 
   @override
-  String get luckyTimesQuarter => '今四半期の好機';
+  String get luckyTimesQuarter => '四半期の好機';
 
   @override
-  String get luckyTimesYear => '今年の好調な月';
+  String get luckyTimesYear => '好調な月';
 }
