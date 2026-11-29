@@ -68,7 +68,7 @@ void main() {
       expect(handRect.right, lessThanOrEqualTo(orbRect.right + 4));
       expect(handRect.left, greaterThan(orbRect.center.dx - 8));
       expect(handRect.top, greaterThan(orbRect.center.dy - 8));
-      final tapAnchorWorld = handRect.topLeft + const Offset(22, 22);
+      final tapAnchorWorld = handRect.topLeft + const Offset(32, 32);
       final coreRadius = orbRect.width * 0.825 / 2;
       expect(
         (tapAnchorWorld - orbRect.center).distance,

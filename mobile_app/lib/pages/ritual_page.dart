@@ -1386,8 +1386,8 @@ class _RevealHandTut extends StatelessWidget {
     required this.reduceMotion,
   });
 
-  static const Size canvasSize = Size(60, 60);
-  static const Offset tapAnchor = Offset(22, 22);
+  static const Size canvasSize = Size(72, 92);
+  static const Offset tapAnchor = Offset(32, 32);
 
   final Animation<double> animation;
   final bool reduceMotion;
@@ -1416,6 +1416,10 @@ class _RevealHandTutPainter extends CustomPainter {
   static const Offset _tapCenter = _RevealHandTut.tapAnchor;
   // Index fingertip pad center in the local 38x46 slim celestial hand box.
   static const Offset _fingertipLocal = Offset(15.5, 4.5);
+  static const double _baseHandScale = 1.18;
+  static const double _rippleScale = 1.09;
+  static const double _starScale = 1.12;
+  static const double _hoverScale = 1.15;
 
   static final Path _handPath = _buildSlimHandPath();
 
@@ -1455,7 +1459,7 @@ class _RevealHandTutPainter extends CustomPainter {
         : (1.0 - ((t - 0.38) / 0.62)).clamp(0.0, 1.0);
 
     // 1. Soft radial celestial touch aura centered strictly at _tapCenter.
-    const haloRadius = 16.0;
+    const haloRadius = 16.0 * _rippleScale;
     final haloPaint = Paint()
       ..shader = RadialGradient(
         colors: [
@@ -1474,7 +1478,7 @@ class _RevealHandTutPainter extends CustomPainter {
       start: 0.36,
       end: 0.92,
       color: CompassColors.blueLight,
-      strokeWidth: 1.35,
+      strokeWidth: 1.4,
     );
     _drawRipple(
       canvas,
@@ -1482,14 +1486,14 @@ class _RevealHandTutPainter extends CustomPainter {
       start: 0.46,
       end: 1.00,
       color: CompassColors.gold,
-      strokeWidth: 1.15,
+      strokeWidth: 1.2,
     );
 
     // 3. Luminous 4-point star beacon pulsing at the exact touch point.
     _drawFourPointStar(
       canvas,
       _tapCenter,
-      3.2 + impactWeight * 3.8,
+      (3.2 + impactWeight * 3.8) * _starScale,
       const Color(0xFFFFF5D6).withValues(alpha: 0.35 + impactWeight * 0.65),
     );
 
@@ -1505,14 +1509,14 @@ class _RevealHandTutPainter extends CustomPainter {
 
     // Forward kinematics pinned on _fingertipLocal so at press == 1.0
     // (hover = 0,0), the index fingertip meets _tapCenter with 0.0 px error.
-    final hoverX = 5.5 * (1.0 - press);
-    final hoverY = 6.5 * (1.0 - press);
-    final handScale = 0.74 * (1.0 - 0.04 * press);
+    final hoverX = 5.5 * (1.0 - press) * _hoverScale;
+    final hoverY = 6.5 * (1.0 - press) * _hoverScale;
+    final handScale = _baseHandScale * (1.0 - 0.04 * press);
     final angleRad = (-8.0 + 4.0 * press) * math.pi / 180.0;
 
     canvas.saveLayer(
       Offset.zero & size,
-      Paint()..color = const Color.fromRGBO(255, 255, 255, 0.72),
+      Paint()..color = const Color.fromRGBO(255, 255, 255, 0.92),
     );
     canvas.translate(_tapCenter.dx + hoverX, _tapCenter.dy + hoverY);
     canvas.rotate(angleRad);
@@ -1525,12 +1529,12 @@ class _RevealHandTutPainter extends CustomPainter {
     canvas.drawPath(
       _handPath,
       Paint()
-        ..color = const Color(0xFF040812).withValues(alpha: 0.55)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2),
+        ..color = const Color(0xFF040812).withValues(alpha: 0.58)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.6),
     );
     canvas.restore();
 
-    // Frosted midnight glass body gradient.
+    // Luminous frosted midnight glass body gradient.
     final handBounds = _handPath.getBounds();
     canvas.drawPath(
       _handPath,
@@ -1539,13 +1543,13 @@ class _RevealHandTutPainter extends CustomPainter {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            const Color(0xFF182642).withValues(alpha: 0.92),
-            const Color(0xFF0D1426).withValues(alpha: 0.78),
+            const Color(0xFF2A446E).withValues(alpha: 0.94),
+            const Color(0xFF14223E).withValues(alpha: 0.86),
           ],
         ).createShader(handBounds),
     );
 
-    // Slim champagne-gold metallic outline (`T2` ghost filigree).
+    // Crisp champagne-gold metallic outline (`T2` ghost filigree).
     canvas.drawPath(
       _handPath,
       Paint()
@@ -1553,14 +1557,14 @@ class _RevealHandTutPainter extends CustomPainter {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFFFFF5D4),
-            CompassColors.gold,
-            Color(0xFF9E7B34),
+            Color(0xFFFFF8DF),
+            Color(0xFFE4C47A),
+            Color(0xFFB89242),
           ],
           stops: [0.0, 0.55, 1.0],
         ).createShader(handBounds)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.15
+        ..strokeWidth = 1.35
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round,
     );
@@ -1570,8 +1574,8 @@ class _RevealHandTutPainter extends CustomPainter {
       const Offset(15.5, 22.0),
       const Offset(15.5, 29.0),
       Paint()
-        ..color = const Color(0xFFFFE8A3).withValues(alpha: 0.25)
-        ..strokeWidth = 0.9
+        ..color = const Color(0xFFFFE8A3).withValues(alpha: 0.40)
+        ..strokeWidth = 0.95
         ..strokeCap = StrokeCap.round,
     );
 
@@ -1580,7 +1584,7 @@ class _RevealHandTutPainter extends CustomPainter {
       canvas,
       const Offset(15.5, 5.2),
       2.4,
-      const Color(0xFF8FD4F8).withValues(alpha: 0.85),
+      const Color(0xFF8FD4F8).withValues(alpha: 0.90),
     );
 
     canvas.restore();
@@ -1613,7 +1617,7 @@ class _RevealHandTutPainter extends CustomPainter {
     if (t < start || t > end) return;
     final local = ((t - start) / (end - start)).clamp(0.0, 1.0);
     final eased = Curves.easeOut.transform(local);
-    final radius = 4.0 + eased * 22.0;
+    final radius = (4.0 + eased * 22.0) * _rippleScale;
     final alpha = (1.0 - eased) * 0.88;
     canvas.drawCircle(
       _tapCenter,
