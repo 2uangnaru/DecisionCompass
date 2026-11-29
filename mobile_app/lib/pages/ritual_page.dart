@@ -255,17 +255,11 @@ class _RitualPageState extends State<RitualPage>
   ValueNotifier<int> _periodTrigger(TimePeriod p) =>
       _periodTriggers.putIfAbsent(p, () => ValueNotifier<int>(0));
 
-  /// Long-term macro horizons (`week`, `month`, `quarter`, `year`) are gated
-  /// strictly by paid tier and can NEVER be unlocked via rewarded ads.
+  /// Long-term macro horizons (`week`, `month`, `quarter`, `year`) are
+  /// exclusive to AstraCue Plus and can NEVER be unlocked via rewarded ads.
   bool _isMacroTierLocked(TimePeriod period) {
     if (!period.isMacroHorizon) return false;
-    return switch (period) {
-      TimePeriod.week ||
-      TimePeriod.month => !widget.dependencies.canViewWeekAndMonth,
-      TimePeriod.quarter ||
-      TimePeriod.year => !widget.dependencies.canViewQuarterAndYear,
-      _ => false,
-    };
+    return !widget.dependencies.canViewLongTerm;
   }
 
   bool _isPeriodLocked(TimePeriod period) {
@@ -1431,32 +1425,24 @@ class _RitualPageState extends State<RitualPage>
   Widget _macroChip(AppLocalizations l10n, TimePeriod period) {
     final tierLocked = _isMacroTierLocked(period);
     final selected = _period == period;
-    final isLiteHorizon =
-        period == TimePeriod.week || period == TimePeriod.month;
     final label = periodLabel(l10n, period);
 
     final borderColor = selected
-        ? (isLiteHorizon ? CompassColors.blueLight : CompassColors.gold)
+        ? CompassColors.gold
         : tierLocked
-        ? (isLiteHorizon
-              ? CompassColors.blueLight.withValues(alpha: 0.40)
-              : CompassColors.gold.withValues(alpha: 0.45))
+        ? CompassColors.gold.withValues(alpha: 0.45)
         : CompassColors.line;
 
     final bgColor = selected
-        ? (isLiteHorizon ? const Color(0xFF1A3E66) : const Color(0xFF3A2A10))
+        ? const Color(0xFF3A2A10)
         : tierLocked
-        ? (isLiteHorizon
-              ? const Color(0xFF121F36).withValues(alpha: 0.9)
-              : const Color(0xFF221A0E).withValues(alpha: 0.85))
+        ? const Color(0xFF221A0E).withValues(alpha: 0.85)
         : Colors.white.withValues(alpha: 0.05);
 
     final textColor = selected
         ? Colors.white
         : tierLocked
-        ? (isLiteHorizon
-              ? const Color(0xFFC4E1FA)
-              : const Color(0xFFF3DDA2))
+        ? const Color(0xFFF3DDA2)
         : CompassColors.text;
 
     return Stack(
@@ -1489,10 +1475,7 @@ class _RitualPageState extends State<RitualPage>
                 boxShadow: selected
                     ? [
                         BoxShadow(
-                          color: (isLiteHorizon
-                                  ? CompassColors.blueLight
-                                  : CompassColors.gold)
-                              .withValues(alpha: 0.25),
+                          color: CompassColors.gold.withValues(alpha: 0.25),
                           blurRadius: 10,
                         ),
                       ]
@@ -1521,26 +1504,20 @@ class _RitualPageState extends State<RitualPage>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1),
                 decoration: BoxDecoration(
-                  color: isLiteHorizon
-                      ? const Color(0xFF173558)
-                      : const Color(0xFF3A280E),
+                  color: const Color(0xFF3A280E),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: isLiteHorizon
-                        ? CompassColors.blueLight.withValues(alpha: 0.85)
-                        : CompassColors.gold.withValues(alpha: 0.90),
+                    color: CompassColors.gold.withValues(alpha: 0.90),
                     width: 0.75,
                   ),
                 ),
-                child: Text(
-                  isLiteHorizon ? 'LITE' : '✦ PLUS',
+                child: const Text(
+                  '✦ PLUS',
                   style: TextStyle(
                     fontSize: 7.5,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.3,
-                    color: isLiteHorizon
-                        ? const Color(0xFFBEE3FF)
-                        : const Color(0xFFFFE8A3),
+                    color: Color(0xFFFFE8A3),
                     height: 1.1,
                   ),
                 ),

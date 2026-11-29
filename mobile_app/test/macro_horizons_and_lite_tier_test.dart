@@ -173,7 +173,7 @@ void main() {
     });
 
     testWidgets(
-      'RitualPage: macro horizons never trigger ads; Lite unlocks week/month & hides banner while quarter/year open Upgrade sheet',
+      'RitualPage: macro horizons never trigger ads; Lite hides banner while all 4 long-term horizons stay Plus-only until upgrading',
       (tester) async {
         useScreen(tester, size: const Size(393, 900));
         final ads = _TrackingRewardAds();
@@ -247,17 +247,27 @@ void main() {
         // Lite hides banner ads!
         expect(find.byType(AdBannerSlot), findsNothing);
 
-        // Lite can tap Week & Month directly with no paywall.
+        // Lite CANNOT view Week/Month/Quarter/Year: tapping Week opens
+        // Upgrade-to-Plus sheet (and still 0 ads!).
         await tester.tap(find.byKey(const Key('ritual_period_week')));
-        await tester.pump();
-        expect(find.byKey(const Key('astracue_plus_sheet')), findsNothing);
-
-        // Lite tapping Quarter opens Upgrade-to-Plus sheet (and still 0 ads!).
-        await tester.tap(find.byKey(const Key('ritual_period_quarter')));
         await pumpFrames();
         expect(ads.rewardAttempts, 0);
         expect(find.byKey(const Key('astracue_plus_sheet')), findsOneWidget);
         expect(find.byKey(const Key('astracue_plus_sheet_cta')), findsOneWidget);
+
+        // Upgrade Lite -> Plus from the Upgrade sheet.
+        await tester.tap(find.byKey(const Key('astracue_plus_sheet_cta')));
+        await pumpFrames();
+        expect(plus.tier, AccessTier.plus);
+        expect(find.byKey(const Key('astracue_plus_sheet')), findsNothing);
+
+        // Plus can tap Week & Quarter directly with no paywall.
+        await tester.tap(find.byKey(const Key('ritual_period_week')));
+        await tester.pump();
+        expect(find.byKey(const Key('astracue_plus_sheet')), findsNothing);
+        await tester.tap(find.byKey(const Key('ritual_period_quarter')));
+        await tester.pump();
+        expect(find.byKey(const Key('astracue_plus_sheet')), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
         plus.dispose();

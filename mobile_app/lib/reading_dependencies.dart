@@ -87,7 +87,8 @@ class ReadingDependencies {
   bool get liteActive => accessTier == AccessTier.lite;
   bool get adFreeActive => accessTier != AccessTier.free;
   bool get skipCooldownActive => accessTier != AccessTier.free;
-  bool get canViewWeekAndMonth => accessTier != AccessTier.free;
+  bool get canViewLongTerm => accessTier == AccessTier.plus;
+  bool get canViewWeekAndMonth => accessTier == AccessTier.plus;
   bool get canViewQuarterAndYear => accessTier == AccessTier.plus;
 
   /// Remembers whether the first-time Reveal orb hand tutorial was dismissed.

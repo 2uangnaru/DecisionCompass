@@ -10,9 +10,9 @@ import 'plus_demo.dart' show plusDemoSource;
 
 /// Active paid tier.
 /// - [free]: 3 daily turns with 3h cooldown, ads enabled, intraday only.
-/// - [lite]: ad-free, 3 daily turns with 0s cooldown, intraday + Week & Month.
-/// - [plus]: ad-free, 6 daily turns with 0s cooldown, intraday + Week, Month,
-///   Quarter & Year + 2-hour auspicious window.
+/// - [lite]: ad-free, 3 daily turns with 0s cooldown, intraday only.
+/// - [plus]: ad-free, 6 daily turns with 0s cooldown, intraday + long-term
+///   (Week, Month, Quarter & Year) + 2-hour auspicious window.
 enum AccessTier { free, lite, plus }
 
 /// Read-only entitlement state for gates. [tier] and [isActive] are the app's
@@ -27,7 +27,8 @@ extension PlusAccessCapabilities on PlusAccess {
   bool get isAdFree => tier != AccessTier.free;
   bool get canSkipCooldown => tier != AccessTier.free;
   bool get hasSixDailyTurns => tier == AccessTier.plus;
-  bool get canViewWeekAndMonth => tier != AccessTier.free;
+  bool get canViewLongTerm => tier == AccessTier.plus;
+  bool get canViewWeekAndMonth => tier == AccessTier.plus;
   bool get canViewQuarterAndYear => tier == AccessTier.plus;
 }
 
