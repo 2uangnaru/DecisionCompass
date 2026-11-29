@@ -304,11 +304,28 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
     final badgeLabel = isVip
         ? copy.vipHeaderBadge
         : isLite
-        ? 'LITE ↑'
+        ? 'LITE'
         : 'PLUS';
     final semanticsLabel = isVip
         ? copy.vipSemanticsLabel
         : copy.headerSemanticsLabel;
+
+    final auraColor = isLite ? const Color(0xFF67B8F7) : CompassColors.gold;
+    final coreGradientColors = isLite
+        ? const [Color(0xFF10233D), Color(0xFF17345B), Color(0xFF0D1D34)]
+        : const [Color(0xFF281D0E), Color(0xFF422F15), Color(0xFF21170B)];
+    final sparkColor = isLite
+        ? const Color(0xFFBFE3FF)
+        : const Color(0xFFFFE8A3);
+    final sparkGlowColor = isLite
+        ? const Color(0xFFE6F4FF)
+        : const Color(0xFFFFF2C2);
+    final labelGradientColors = isLite
+        ? const [Color(0xFFF2F9FF), Color(0xFFB0DCFF), Color(0xFF67B8F7)]
+        : const [Color(0xFFFFF9E2), Color(0xFFF0CF82), Color(0xFFC99A3E)];
+    final shimmerColor = isLite
+        ? const Color(0xFFD9EFFF)
+        : const Color(0xFFFFF4D0);
 
     return Semantics(
       button: true,
@@ -342,13 +359,13 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                // Outer breathing golden aura + Orbiting Starlight Border (H1)
+                // Outer breathing aura + Orbiting Starlight Border (H1)
                 Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999),
                     boxShadow: [
                       BoxShadow(
-                        color: CompassColors.gold.withValues(
+                        color: auraColor.withValues(
                           alpha: 0.24 + 0.26 * breath,
                         ),
                         blurRadius: 10 + 8 * breath,
@@ -360,24 +377,21 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
                     foregroundPainter: _OrbitingGoldBorderPainter(
                       progress: t,
                       radius: 999,
+                      isSapphire: isLite,
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(999),
                       child: Stack(
                         children: [
-                          // Deep amber-gold jewel core (H3)
+                          // Deep jewel core (amber-gold for Plus/VIP, sapphire for Lite)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 11.5,
                               vertical: 6.5,
                             ),
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               gradient: LinearGradient(
-                                colors: [
-                                  Color(0xFF281D0E),
-                                  Color(0xFF422F15),
-                                  Color(0xFF21170B),
-                                ],
+                                colors: coreGradientColors,
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
@@ -394,13 +408,12 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
                                       style: TextStyle(
                                         fontSize: isVip ? 11.0 : 11.5,
                                         height: 1.0,
-                                        color: const Color(0xFFFFE8A3),
+                                        color: sparkColor,
                                         shadows: [
                                           Shadow(
-                                            color: const Color(0xFFFFF2C2)
-                                                .withValues(
-                                                  alpha: 0.55 + 0.4 * breath,
-                                                ),
+                                            color: sparkGlowColor.withValues(
+                                              alpha: 0.55 + 0.4 * breath,
+                                            ),
                                             blurRadius: 6 + 4 * breath,
                                           ),
                                         ],
@@ -410,16 +423,11 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
                                 ),
                                 const SizedBox(width: 4.5),
                                 ShaderMask(
-                                  shaderCallback: (bounds) =>
-                                      const LinearGradient(
-                                        colors: [
-                                          Color(0xFFFFF9E2),
-                                          Color(0xFFF0CF82),
-                                          Color(0xFFC99A3E),
-                                        ],
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                      ).createShader(bounds),
+                                  shaderCallback: (bounds) => LinearGradient(
+                                    colors: labelGradientColors,
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                  ).createShader(bounds),
                                   blendMode: BlendMode.srcIn,
                                   child: Text(
                                     badgeLabel,
@@ -448,8 +456,7 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
                                       gradient: LinearGradient(
                                         colors: [
                                           Colors.white.withValues(alpha: 0.0),
-                                          const Color(0xFFFFF4D0)
-                                              .withValues(alpha: 0.38),
+                                          shimmerColor.withValues(alpha: 0.38),
                                           Colors.white.withValues(alpha: 0.0),
                                         ],
                                       ),
@@ -479,11 +486,10 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
                           style: TextStyle(
                             fontSize: 9.5,
                             height: 1.0,
-                            color: const Color(0xFFFFE8A3),
+                            color: sparkColor,
                             shadows: [
                               Shadow(
-                                color: const Color(0xFFFFE8A3)
-                                    .withValues(alpha: 0.85),
+                                color: sparkColor.withValues(alpha: 0.85),
                                 blurRadius: 5,
                               ),
                             ],
@@ -508,11 +514,10 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
                           style: TextStyle(
                             fontSize: 9.0,
                             height: 1.0,
-                            color: const Color(0xFFFFE8A3),
+                            color: sparkColor,
                             shadows: [
                               Shadow(
-                                color: const Color(0xFFFFE8A3)
-                                    .withValues(alpha: 0.85),
+                                color: sparkColor.withValues(alpha: 0.85),
                                 blurRadius: 5,
                               ),
                             ],
@@ -532,15 +537,13 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
                       opacity: twinkle3,
                       child: Transform.scale(
                         scale: 0.55 + 0.55 * twinkle3,
-                        child: const Text(
+                        child: Text(
                           '✦',
                           style: TextStyle(
                             fontSize: 8.5,
                             height: 1.0,
-                            color: Color(0xFFFFE8A3),
-                            shadows: [
-                              Shadow(color: Color(0xFFFFE8A3), blurRadius: 4),
-                            ],
+                            color: sparkColor,
+                            shadows: [Shadow(color: sparkColor, blurRadius: 4)],
                           ),
                         ),
                       ),
@@ -556,15 +559,17 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
   }
 }
 
-/// Paints the base golden rim and the orbiting starlight comet beam (`H1`).
+/// Paints the base rim and the orbiting starlight comet beam (`H1`).
 class _OrbitingGoldBorderPainter extends CustomPainter {
   const _OrbitingGoldBorderPainter({
     required this.progress,
     required this.radius,
+    this.isSapphire = false,
   });
 
   final double progress;
   final double radius;
+  final bool isSapphire;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -574,11 +579,21 @@ class _OrbitingGoldBorderPainter extends CustomPainter {
       Radius.circular(radius),
     );
 
-    // Base warm gold border
+    final primaryRim = isSapphire
+        ? const Color(0xFF67B8F7)
+        : CompassColors.gold;
+    final midSweep = isSapphire
+        ? const Color(0xFFBDE1FF)
+        : const Color(0xFFF6DC93);
+    final peakSweep = isSapphire
+        ? const Color(0xFFF2FAFF)
+        : const Color(0xFFFFFDF2);
+
+    // Base border
     final basePaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.35
-      ..color = CompassColors.gold.withValues(alpha: 0.42);
+      ..color = primaryRim.withValues(alpha: 0.45);
     canvas.drawRRect(rrect, basePaint);
 
     final w = size.width;
@@ -617,10 +632,10 @@ class _OrbitingGoldBorderPainter extends CustomPainter {
         colors: [
           Colors.transparent,
           Colors.transparent,
-          CompassColors.gold.withValues(alpha: 0.55),
-          const Color(0xFFF6DC93),
-          const Color(0xFFFFFDF2),
-          CompassColors.gold,
+          primaryRim.withValues(alpha: 0.55),
+          midSweep,
+          peakSweep,
+          primaryRim,
         ],
         stops: const [0.0, 0.52, 0.70, 0.86, 0.94, 1.0],
         transform: GradientRotation(targetAngle),
@@ -630,7 +645,9 @@ class _OrbitingGoldBorderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _OrbitingGoldBorderPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.radius != radius;
+      oldDelegate.progress != progress ||
+      oldDelegate.radius != radius ||
+      oldDelegate.isSapphire != isSapphire;
 }
 
 /// Spot 2 on `HomePage` (`T3 · 2 Ô Đôi Cân Xứng`):
@@ -3843,7 +3860,7 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => 'Còn $rem/$max lượt',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6 lượt · Tắt Ads',
-    t3LiteUpgradeLabel: 'Dài hạn · 6 lượt',
+    t3LiteUpgradeLabel: 'Nâng cấp · 6 lượt',
     liteReadyStatus: (rem, max) => 'Còn $rem/$max lượt · 0s chờ',
     p1HeaderSubtitle: 'Mở khóa trọn vẹn dài hạn & 0 Ads',
     p1LifetimeTag: 'Trọn đời',
@@ -3933,7 +3950,7 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '$rem/$max turns left',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6 turns · No Ads',
-    t3LiteUpgradeLabel: 'Long-term · 6 turns',
+    t3LiteUpgradeLabel: 'Upgrade · 6 turns',
     liteReadyStatus: (rem, max) => '$rem/$max turns · Instant',
     p1HeaderSubtitle: 'Full long-term access & ad-free',
     p1LifetimeTag: 'Lifetime',
@@ -4023,7 +4040,7 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '$rem/$max turnos',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6 turnos · Sin Ads',
-    t3LiteUpgradeLabel: 'Largo plazo · 6',
+    t3LiteUpgradeLabel: 'Mejorar · 6 turnos',
     liteReadyStatus: (rem, max) => '$rem/$max turnos · Sin espera',
     p1HeaderSubtitle: 'Acceso total largo plazo y sin anuncios',
     p1LifetimeTag: 'De por vida',
@@ -4113,7 +4130,7 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '残り $rem/$max 回',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6回即時 · 広告なし',
-    t3LiteUpgradeLabel: '長期 · 6回',
+    t3LiteUpgradeLabel: 'アップグレード · 6回',
     liteReadyStatus: (rem, max) => '残り $rem/$max 回 · 待機なし',
     p1HeaderSubtitle: '長期鑑定フル解放・広告完全オフ',
     p1LifetimeTag: '永久版',
@@ -4197,7 +4214,7 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => 'เหลือ $rem/$max ครั้ง',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6 ครั้ง · ปิด Ads',
-    t3LiteUpgradeLabel: 'ระยะยาว · 6 ครั้ง',
+    t3LiteUpgradeLabel: 'อัปเกรด · 6 ครั้ง',
     liteReadyStatus: (rem, max) => 'เหลือ $rem/$max ครั้ง · ไม่ต้องรอ',
     p1HeaderSubtitle: 'ปลดล็อกระยะยาวครบ & ไร้โฆษณา',
     p1LifetimeTag: 'ตลอดชีพ',
@@ -4284,7 +4301,7 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '$rem/$max बारी शेष',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6 बारी · बिना Ads',
-    t3LiteUpgradeLabel: 'दीर्घकालिक · 6 बारी',
+    t3LiteUpgradeLabel: 'अपग्रेड · 6 बारी',
     liteReadyStatus: (rem, max) => '$rem/$max बारी · कोई प्रतीक्षा नहीं',
     p1HeaderSubtitle: 'पूर्ण दीर्घकालिक पहुँच व विज्ञापन-मुक्त',
     p1LifetimeTag: 'लाइफटाइम',
@@ -4369,7 +4386,7 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '剩余 $rem/$max 次',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6次即刻 · 免广告',
-    t3LiteUpgradeLabel: '长期 · 6次',
+    t3LiteUpgradeLabel: '升级 · 6次',
     liteReadyStatus: (rem, max) => '剩余 $rem/$max 次 · 零等待',
     p1HeaderSubtitle: '完整长期周期与纯净免广告',
     p1LifetimeTag: '永久版',
@@ -4453,7 +4470,7 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '$rem/$max회 남음',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6회 즉시 · 광고 제거',
-    t3LiteUpgradeLabel: '장기 · 6회',
+    t3LiteUpgradeLabel: '업그레이드 · 6회',
     liteReadyStatus: (rem, max) => '$rem/$max회 남음 · 대기 없음',
     p1HeaderSubtitle: '장기 분석 전면 개방 & 광고 제거',
     p1LifetimeTag: '평생 소장',
