@@ -1248,6 +1248,7 @@ class _RitualPageState extends State<RitualPage>
         context,
         locale: widget.dependencies.localeController.locale,
         snapshot: snapshot,
+        plus: widget.dependencies.plus,
       );
     } else {
       await showAstraCuePlusSheet(

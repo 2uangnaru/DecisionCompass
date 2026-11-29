@@ -330,6 +330,7 @@ class _HomePageState extends State<HomePage>
         context,
         locale: widget.dependencies.localeController.locale,
         snapshot: snapshot,
+        plus: widget.dependencies.plus,
       );
     } else {
       showAstraCuePlusSheet(

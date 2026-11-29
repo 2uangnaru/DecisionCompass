@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../app_locale.dart';
@@ -2001,6 +2002,7 @@ Future<void> showAstraCueVipStatusSheet(
   BuildContext context, {
   required AppLocale locale,
   required ReadingEnergySnapshot snapshot,
+  PlusEntitlementController? plus,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -2010,6 +2012,7 @@ Future<void> showAstraCueVipStatusSheet(
     builder: (sheetContext) => AstraCueVipStatusSheet(
       locale: locale,
       snapshot: snapshot,
+      plus: plus,
     ),
   );
 }
@@ -2020,10 +2023,12 @@ class AstraCueVipStatusSheet extends StatelessWidget {
     super.key,
     required this.locale,
     required this.snapshot,
+    this.plus,
   });
 
   final AppLocale locale;
   final ReadingEnergySnapshot snapshot;
+  final PlusEntitlementController? plus;
 
   @override
   Widget build(BuildContext context) {
@@ -2197,6 +2202,10 @@ class AstraCueVipStatusSheet extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (kDebugMode && (plus?.acceptDemoProofs ?? false)) ...[
+                  const SizedBox(height: 12),
+                  _DebugTierCheatBar(plus: plus!),
+                ],
               ],
             ),
           ),
@@ -2417,8 +2426,11 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
             storePlusPrice?.price ??
             copy.salePriceFormatted)
         : (storePlusPrice?.price ?? copy.salePriceFormatted);
-    final plusOrigPrice =
-        storePlusPrice?.referencePrice ?? copy.originalPriceFormatted;
+    // Only display a struck-through reference price and discount badge when
+    // genuinely backed by store offer metadata (Play Policy compliance).
+    final plusOrigPrice = storePlusPrice?.referencePrice;
+    final isBusy =
+        widget.plus != null && widget.plus!.checkout != PlusCheckoutState.idle;
 
     return SafeArea(
       top: false,
@@ -2652,13 +2664,17 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
                           : copy.sheetPrimaryCtaPrefix,
                       originalPrice: plusOrigPrice,
                       salePrice: plusDisplayPrice,
-                      saleBadgeLabel: copy.p1SaleOffBadge,
+                      saleBadgeLabel: plusOrigPrice != null
+                          ? copy.p1SaleOffBadge
+                          : null,
                       semanticsLabel: copy.sheetPrimaryCta,
+                      isBusy: isBusy,
                       onTap: _buy,
                     )
                   else
                     _LiteCtaButton(
                       label: copy.litePrimaryCta(liteDisplayPrice),
+                      isBusy: isBusy,
                       onTap: _buy,
                     ),
                   const SizedBox(height: 10),
@@ -2718,6 +2734,11 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
                       ],
                     ),
                   ),
+                  if (kDebugMode &&
+                      (widget.plus?.acceptDemoProofs ?? false)) ...[
+                    const SizedBox(height: 10),
+                    _DebugTierCheatBar(plus: widget.plus!),
+                  ],
                 ],
               ),
             ),
@@ -2997,10 +3018,15 @@ class _TierComparisonCard extends StatelessWidget {
 }
 
 class _LiteCtaButton extends StatelessWidget {
-  const _LiteCtaButton({required this.label, required this.onTap});
+  const _LiteCtaButton({
+    required this.label,
+    required this.onTap,
+    this.isBusy = false,
+  });
 
   final String label;
   final VoidCallback onTap;
+  final bool isBusy;
 
   @override
   Widget build(BuildContext context) {
@@ -3010,7 +3036,7 @@ class _LiteCtaButton extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           key: const Key('astracue_lite_sheet_cta'),
-          onTap: onTap,
+          onTap: isBusy ? null : onTap,
           borderRadius: BorderRadius.circular(18),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -3034,22 +3060,108 @@ class _LiteCtaButton extends StatelessWidget {
               ],
             ),
             child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.2,
-                  ),
-                ),
+              child: isBusy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Debug-only QA switcher (`kDebugMode && plus.acceptDemoProofs`) allowing the
+/// owner to toggle Free / Lite / Plus in 1 tap during device testing. Compiled
+/// out completely from release store builds.
+class _DebugTierCheatBar extends StatelessWidget {
+  const _DebugTierCheatBar({required this.plus});
+
+  final PlusEntitlementController plus;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = plus.tier;
+    Widget chip(String label, AccessTier target) {
+      final active = current == target;
+      return Expanded(
+        child: GestureDetector(
+          key: Key('debug_cheat_tier_${target.name}'),
+          onTap: () async {
+            await plus.debugSetDemoTier(target);
+            if (context.mounted) Navigator.of(context).pop();
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            decoration: BoxDecoration(
+              color: active
+                  ? CompassColors.gold.withValues(alpha: 0.22)
+                  : Colors.white.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: active
+                    ? CompassColors.gold.withValues(alpha: 0.8)
+                    : Colors.white.withValues(alpha: 0.14),
+              ),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: active ? const Color(0xFFFFE8A3) : CompassColors.muted,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
         ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+      ),
+      child: Row(
+        children: [
+          const Text(
+            'QA:',
+            style: TextStyle(
+              color: CompassColors.muted,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(width: 6),
+          chip('Free', AccessTier.free),
+          const SizedBox(width: 5),
+          chip('Lite', AccessTier.lite),
+          const SizedBox(width: 5),
+          chip('Plus', AccessTier.plus),
+        ],
       ),
     );
   }
@@ -3317,18 +3429,20 @@ class _B1LifetimeVipCrestState extends State<_B1LifetimeVipCrest>
 class _Option3SaleCtaButton extends StatefulWidget {
   const _Option3SaleCtaButton({
     required this.ctaPrefix,
-    required this.originalPrice,
+    this.originalPrice,
     required this.salePrice,
-    required this.saleBadgeLabel,
+    this.saleBadgeLabel,
     required this.semanticsLabel,
+    this.isBusy = false,
     required this.onTap,
   });
 
   final String ctaPrefix;
-  final String originalPrice;
+  final String? originalPrice;
   final String salePrice;
-  final String saleBadgeLabel;
+  final String? saleBadgeLabel;
   final String semanticsLabel;
+  final bool isBusy;
   final VoidCallback onTap;
 
   @override
@@ -3370,9 +3484,12 @@ class _Option3SaleCtaButtonState extends State<_Option3SaleCtaButton>
       RepaintBoundary(child: _buildLooping(context));
 
   Widget _buildLooping(BuildContext context) {
+    final badge = widget.saleBadgeLabel;
     return Semantics(
       button: true,
-      label: '${widget.semanticsLabel}, ${widget.saleBadgeLabel}',
+      label: badge != null
+          ? '${widget.semanticsLabel}, $badge'
+          : '${widget.ctaPrefix} — ${widget.salePrice}',
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
@@ -3389,7 +3506,7 @@ class _Option3SaleCtaButtonState extends State<_Option3SaleCtaButton>
                   color: Colors.transparent,
                   child: InkWell(
                     key: const Key('astracue_plus_sheet_cta'),
-                    onTap: widget.onTap,
+                    onTap: widget.isBusy ? null : widget.onTap,
                     borderRadius: BorderRadius.circular(14),
                     child: Ink(
                       decoration: BoxDecoration(
@@ -3421,37 +3538,61 @@ class _Option3SaleCtaButtonState extends State<_Option3SaleCtaButton>
                                 vertical: 13.5,
                               ),
                               child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        widget.ctaPrefix,
-                                        style: const TextStyle(
-                                          color: Color(0xFF17120A),
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.25,
+                                child: widget.isBusy
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                            Color(0xFF17120A),
+                                          ),
+                                        ),
+                                      )
+                                    : FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              widget.ctaPrefix,
+                                              style: const TextStyle(
+                                                color: Color(0xFF17120A),
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: 0.25,
+                                              ),
+                                            ),
+                                            if (widget.originalPrice !=
+                                                null) ...[
+                                              const SizedBox(width: 6),
+                                              _DiagonalStrikePrice(
+                                                priceText:
+                                                    widget.originalPrice!,
+                                              ),
+                                              const SizedBox(width: 6),
+                                            ] else
+                                              const Text(
+                                                ' — ',
+                                                style: TextStyle(
+                                                  color: Color(0xFF17120A),
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            Text(
+                                              widget.salePrice,
+                                              style: const TextStyle(
+                                                color: Color(0xFF17120A),
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: 0.2,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
-                                      _DiagonalStrikePrice(
-                                        priceText: widget.originalPrice,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        widget.salePrice,
-                                        style: const TextStyle(
-                                          color: Color(0xFF17120A),
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.2,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
                               ),
                             ),
                             // Diagonal metallic light sweep across CTA button
@@ -3487,61 +3628,62 @@ class _Option3SaleCtaButtonState extends State<_Option3SaleCtaButton>
                 ),
               ),
 
-              // Floating pulsing -60% OFF badge at top-right of CTA button
-              Positioned(
-                top: -10,
-                right: 12,
-                child: IgnorePointer(
-                  child: Transform.scale(
-                    scale: 1.0 + 0.08 * badgePulse,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [
-                            Color(0xFFFF3B30),
-                            Color(0xFFD91B42),
-                            Color(0xFFB8142C),
+              // Floating discount badge only when backed by genuine store offer
+              if (badge != null)
+                Positioned(
+                  top: -10,
+                  right: 12,
+                  child: IgnorePointer(
+                    child: Transform.scale(
+                      scale: 1.0 + 0.08 * badgePulse,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [
+                              Color(0xFFFF3B30),
+                              Color(0xFFD91B42),
+                              Color(0xFFB8142C),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color: const Color(0xFFFFE49E),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFFF3B30)
+                                  .withValues(alpha: 0.50 + 0.35 * badgePulse),
+                              blurRadius: 9 + 7 * badgePulse,
+                              offset: const Offset(0, 2),
+                            ),
+                            BoxShadow(
+                              color: const Color(0xFFFFD26E)
+                                  .withValues(alpha: 0.35 + 0.35 * badgePulse),
+                              blurRadius: 8 + 6 * badgePulse,
+                            ),
                           ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
                         ),
-                        borderRadius: BorderRadius.circular(99),
-                        border: Border.all(
-                          color: const Color(0xFFFFE49E),
-                          width: 1.2,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFFF3B30)
-                                .withValues(alpha: 0.50 + 0.35 * badgePulse),
-                            blurRadius: 9 + 7 * badgePulse,
-                            offset: const Offset(0, 2),
+                        child: Text(
+                          badge,
+                          style: const TextStyle(
+                            color: Color(0xFFFFFDF7),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.4,
+                            height: 1.1,
                           ),
-                          BoxShadow(
-                            color: const Color(0xFFFFD26E)
-                                .withValues(alpha: 0.35 + 0.35 * badgePulse),
-                            blurRadius: 8 + 6 * badgePulse,
-                          ),
-                        ],
-                      ),
-                      child: Text(
-                        widget.saleBadgeLabel,
-                        style: const TextStyle(
-                          color: Color(0xFFFFFDF7),
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.4,
-                          height: 1.1,
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
             ],
           );
         },
@@ -3895,7 +4037,7 @@ class _PlusLocalizedCopy {
     paywallContextQuarterYearSubtitle: 'Mở khóa trọn vẹn',
     paywallContextAdsTitle: 'Trải nghiệm thuần khiết 0 Ads',
     liteCardSubtitle: 'Mua 1 lần · Cơ bản',
-    plusCardSubtitle: 'Trọn đời · Giảm 60%',
+    plusCardSubtitle: 'Mua 1 lần · Trọn đời',
     plusDecoyTopBadge: '★ KHUYÊN DÙNG',
     tierBulletNoAds: 'Tắt 100% quảng cáo',
     liteBulletTurns: '0s chờ (3 lượt)',
@@ -3983,7 +4125,7 @@ class _PlusLocalizedCopy {
     paywallContextQuarterYearSubtitle: 'Unlock full access',
     paywallContextAdsTitle: 'Pure Ad-Free Sanctuary',
     liteCardSubtitle: 'One-time · Starter',
-    plusCardSubtitle: 'Lifetime · 60% OFF',
+    plusCardSubtitle: 'One-time · Lifetime',
     plusDecoyTopBadge: '★ RECOMMENDED',
     tierBulletNoAds: '100% Ad-free forever',
     liteBulletTurns: '0s wait (3 turns)',
@@ -4071,7 +4213,7 @@ class _PlusLocalizedCopy {
     paywallContextQuarterYearSubtitle: 'Desbloqueo completo',
     paywallContextAdsTitle: 'Experiencia 100% sin anuncios',
     liteCardSubtitle: 'Pago único · Básico',
-    plusCardSubtitle: 'De por vida · -60%',
+    plusCardSubtitle: 'Pago único · De por vida',
     plusDecoyTopBadge: '★ RECOMENDADO',
     tierBulletNoAds: '100% sin anuncios',
     liteBulletTurns: '0s espera (3 turnos)',
@@ -4156,7 +4298,7 @@ class _PlusLocalizedCopy {
     paywallContextQuarterYearSubtitle: '全機能を解放',
     paywallContextAdsTitle: '完全広告なしの静謐空間',
     liteCardSubtitle: '買い切り · 基本',
-    plusCardSubtitle: '永久版 · 60% OFF',
+    plusCardSubtitle: '買い切り · 永久版',
     plusDecoyTopBadge: '★ おすすめ',
     tierBulletNoAds: '広告を100%オフ',
     liteBulletTurns: '待機なし (3回)',
@@ -4240,7 +4382,7 @@ class _PlusLocalizedCopy {
     paywallContextQuarterYearSubtitle: 'ปลดล็อกครบทุกฟีเจอร์',
     paywallContextAdsTitle: 'พื้นที่แห่งความสงบไร้โฆษณา',
     liteCardSubtitle: 'ซื้อครั้งเดียว · เริ่มต้น',
-    plusCardSubtitle: 'ตลอดชีพ · ลด 60%',
+    plusCardSubtitle: 'ซื้อครั้งเดียว · ตลอดชีพ',
     plusDecoyTopBadge: '★ แนะนำ',
     tierBulletNoAds: 'ปิดโฆษณา 100%',
     liteBulletTurns: '0 วิรอ (3 ครั้ง)',
@@ -4327,7 +4469,7 @@ class _PlusLocalizedCopy {
     paywallContextQuarterYearSubtitle: 'संपूर्ण अनलॉक',
     paywallContextAdsTitle: 'पूर्णतः विज्ञापन-मुक्त अनुभव',
     liteCardSubtitle: 'एक बार · बेसिक',
-    plusCardSubtitle: 'लाइफटाइम · 60% छूट',
+    plusCardSubtitle: 'एक बार · लाइफटाइम',
     plusDecoyTopBadge: '★ अनुशंसित',
     tierBulletNoAds: '100% विज्ञापन-मुक्त',
     liteBulletTurns: '0s प्रतीक्षा (3 बारी)',
@@ -4411,7 +4553,7 @@ class _PlusLocalizedCopy {
     paywallContextQuarterYearSubtitle: '完整解锁',
     paywallContextAdsTitle: '100% 纯净无广告体验',
     liteCardSubtitle: '一次买断 · 轻量版',
-    plusCardSubtitle: '永久版 · 立省 60%',
+    plusCardSubtitle: '一次买断 · 永久版',
     plusDecoyTopBadge: '★ 推荐方案',
     tierBulletNoAds: '彻底关闭全部广告',
     liteBulletTurns: '0等待 (3次)',
@@ -4495,7 +4637,7 @@ class _PlusLocalizedCopy {
     paywallContextQuarterYearSubtitle: '모든 기능 잠금 해제',
     paywallContextAdsTitle: '100% 광고 없는 청정 환경',
     liteCardSubtitle: '1회 구매 · 베이직',
-    plusCardSubtitle: '평생 소장 · 60% 할인',
+    plusCardSubtitle: '1회 구매 · 평생 소장',
     plusDecoyTopBadge: '★ 추천',
     tierBulletNoAds: '100% 광고 완전 제거',
     liteBulletTurns: '0초 대기 (3회)',

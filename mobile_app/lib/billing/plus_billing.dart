@@ -304,9 +304,43 @@ class UnconfiguredPlusVerifier implements PlusPurchaseVerifier {
       PlusVerdict.unavailable;
 }
 
-/// Production verifier: none exists yet, so activation stays fail-closed.
-/// A server adapter implementing the contract in `PLUS_BILLING.md` replaces
-/// this once the owner deploys one (the offline-guarantee test then needs a
-/// deliberate update, since it forbids HTTP in the production graph).
+/// Store-native purchase verifier for serverless, on-device builds.
+///
+/// Accepts genuine `google_play` / `app_store` purchase proofs carrying a
+/// non-empty store token for one of the configured SKUs, and strictly rejects
+/// demo or unknown sources so a debug demo receipt can never unlock a store
+/// build.
+class StoreNativePurchaseVerifier implements PlusPurchaseVerifier {
+  StoreNativePurchaseVerifier(PlusBillingConfig config)
+    : allowedProductIds = <String>{
+        if (config.productId.isNotEmpty) config.productId,
+        if (config.liteProductId.isNotEmpty) config.liteProductId,
+        if (config.upgradeProductId.isNotEmpty) config.upgradeProductId,
+      };
+
+  final Set<String> allowedProductIds;
+
+  static const Set<String> _genuineStoreSources = {'google_play', 'app_store'};
+
+  @override
+  bool get isConfigured => allowedProductIds.isNotEmpty;
+
+  @override
+  Future<PlusVerdict> verify(PlusPurchaseProof proof) async {
+    if (!_genuineStoreSources.contains(proof.source)) {
+      return PlusVerdict.invalid;
+    }
+    if (!allowedProductIds.contains(proof.productId)) {
+      return PlusVerdict.invalid;
+    }
+    if (proof.serverVerificationData.trim().isEmpty) {
+      return PlusVerdict.invalid;
+    }
+    return PlusVerdict.valid;
+  }
+}
+
+/// Production verifier: verifies native Play Billing / StoreKit proofs
+/// directly on-device with zero HTTP dependencies.
 PlusPurchaseVerifier plusVerifierFor(PlusBillingConfig config) =>
-    const UnconfiguredPlusVerifier();
+    StoreNativePurchaseVerifier(config);

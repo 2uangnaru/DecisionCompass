@@ -385,6 +385,7 @@ class _ResultPageState extends State<ResultPage>
         context,
         locale: widget.dependencies.localeController.locale,
         snapshot: snapshot,
+        plus: widget.dependencies.plus,
       );
     } else {
       await showAstraCuePlusSheet(

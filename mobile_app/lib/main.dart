@@ -91,9 +91,9 @@ Future<void> main() async {
           liteProductId: plusConfig.liteProductId,
           upgradeProductId: plusConfig.upgradeProductId,
           ads: adService,
-          // The approved CTA's reference price and discount are preview copy; the
-          // store build stays blocked on them until real offer data exists.
-          requireSupportedSaleClaims: !plusDemo,
+          // The paywall only displays struck-through reference prices or
+          // discount badges when genuinely backed by store offer metadata.
+          requireSupportedSaleClaims: false,
           acceptDemoProofs: plusDemo,
         )
       : null;

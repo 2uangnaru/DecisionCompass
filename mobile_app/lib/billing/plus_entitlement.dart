@@ -386,6 +386,53 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
   /// Convenience helper for launching Lite checkout.
   Future<bool> buyLite() => buy(target: AccessTier.lite);
 
+  /// Debug-only QA helper to jump directly between Free, Lite, and Plus in
+  /// `--dart-define=PLUS_DEMO_BILLING=true` builds. Compiled out of release
+  /// builds (`kDebugMode == false`) and ignored when [acceptDemoProofs] is
+  /// false.
+  Future<void> debugSetDemoTier(AccessTier target) async {
+    if (!kDebugMode || !acceptDemoProofs || _disposed) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (_disposed) return;
+    if (target == AccessTier.free) {
+      await prefs.remove(storageKey);
+      await prefs.remove('plus_demo_owned_v1');
+      await prefs.remove('plus_demo_owned_products_v1');
+      _proof = null;
+      _granted.clear();
+      _ackPending = false;
+      _lastBlock = null;
+      _lastOutcome = null;
+      _lastRestore = null;
+      _checkout = PlusCheckoutState.idle;
+      _setTier(AccessTier.free);
+      return;
+    }
+    final targetProductId =
+        target == AccessTier.lite ? (liteProductId ?? productId) : productId;
+    final demoProof = PlusPurchaseProof(
+      productId: targetProductId,
+      purchaseId: 'demo-$targetProductId',
+      serverVerificationData: 'demo-$targetProductId',
+      source: plusDemoSource,
+    );
+    await prefs.setStringList('plus_demo_owned_products_v1', [targetProductId]);
+    await prefs.setBool('plus_demo_owned_v1', target == AccessTier.plus);
+    await prefs.setString(
+      storageKey,
+      jsonEncode({
+        'active': target == AccessTier.plus,
+        'tier': target.name,
+        'proof': demoProof.toJson(),
+      }),
+    );
+    _proof = demoProof;
+    _lastBlock = null;
+    _lastOutcome = PlusPurchaseOutcome.verified;
+    _checkout = PlusCheckoutState.idle;
+    _setTier(target);
+  }
+
   /// Restores through the store account and revalidates what it returns,
   /// including purchases already granted. Grants only verified purchases.
   Future<PlusRestoreResult> restore() async {

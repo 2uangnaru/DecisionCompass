@@ -236,6 +236,9 @@ void main() {
         expect(find.byKey(const Key('astracue_tier_plus_card')), findsOneWidget);
         expect(find.textContaining(r'$1.99'), findsWidgets);
         expect(find.textContaining(r'$2.99'), findsWidgets);
+        // Play Policy compliance: no fake struck-through price or -60% OFF badge.
+        expect(find.textContaining('-60%'), findsNothing);
+        expect(find.textContaining(r'$7.49'), findsNothing);
 
         // Select Lite card and buy Lite.
         await tester.tap(find.byKey(const Key('astracue_tier_lite_card')));
@@ -273,5 +276,96 @@ void main() {
         plus.dispose();
       },
     );
+
+    test('StoreNativePurchaseVerifier accepts real Play/AppStore proofs and rejects demo/unknown proofs', () async {
+      final verifier = plusVerifierFor(PlusBillingConfig.fromEnvironment());
+      expect(verifier.isConfigured, isTrue);
+
+      for (final sku in [
+        PlusBillingConfig.defaultLiteProductId,
+        PlusBillingConfig.defaultProductId,
+        PlusBillingConfig.defaultUpgradeProductId,
+      ]) {
+        expect(
+          await verifier.verify(
+            PlusPurchaseProof(
+              productId: sku,
+              purchaseId: 'GPA.1234',
+              serverVerificationData: 'real-play-token',
+              source: 'google_play',
+            ),
+          ),
+          PlusVerdict.valid,
+        );
+      }
+
+      // Rejects demo proofs, empty tokens, and unknown product IDs.
+      expect(
+        await verifier.verify(
+          const PlusPurchaseProof(
+            productId: PlusBillingConfig.defaultProductId,
+            purchaseId: 'demo-1',
+            serverVerificationData: 'demo-tok',
+            source: plusDemoSource,
+          ),
+        ),
+        PlusVerdict.invalid,
+      );
+      expect(
+        await verifier.verify(
+          const PlusPurchaseProof(
+            productId: PlusBillingConfig.defaultProductId,
+            purchaseId: 'GPA.1234',
+            serverVerificationData: '   ',
+            source: 'google_play',
+          ),
+        ),
+        PlusVerdict.invalid,
+      );
+      expect(
+        await verifier.verify(
+          const PlusPurchaseProof(
+            productId: 'unknown_sku',
+            purchaseId: 'GPA.1234',
+            serverVerificationData: 'real-play-token',
+            source: 'google_play',
+          ),
+        ),
+        PlusVerdict.invalid,
+      );
+    });
+
+    test('debugSetDemoTier toggles Free/Lite/Plus only when acceptDemoProofs is true', () async {
+      final demoPlus = PlusEntitlementController(
+        store: DemoPlusStore(delay: Duration.zero),
+        verifier: const DemoPlusVerifier(),
+        productId: PlusBillingConfig.defaultProductId,
+        liteProductId: PlusBillingConfig.defaultLiteProductId,
+        upgradeProductId: PlusBillingConfig.defaultUpgradeProductId,
+        requireSupportedSaleClaims: false,
+        acceptDemoProofs: true,
+      );
+      await demoPlus.debugSetDemoTier(AccessTier.lite);
+      expect(demoPlus.tier, AccessTier.lite);
+      await demoPlus.debugSetDemoTier(AccessTier.plus);
+      expect(demoPlus.tier, AccessTier.plus);
+      await demoPlus.debugSetDemoTier(AccessTier.free);
+      expect(demoPlus.tier, AccessTier.free);
+      demoPlus.dispose();
+
+      // Store builds (acceptDemoProofs: false) completely ignore debugSetDemoTier.
+      final storePlus = PlusEntitlementController(
+        store: DemoPlusStore(delay: Duration.zero),
+        verifier: plusVerifierFor(PlusBillingConfig.fromEnvironment()),
+        productId: PlusBillingConfig.defaultProductId,
+        liteProductId: PlusBillingConfig.defaultLiteProductId,
+        upgradeProductId: PlusBillingConfig.defaultUpgradeProductId,
+        requireSupportedSaleClaims: false,
+        acceptDemoProofs: false,
+      );
+      await storePlus.debugSetDemoTier(AccessTier.plus);
+      expect(storePlus.tier, AccessTier.free);
+      storePlus.dispose();
+    });
   });
 }

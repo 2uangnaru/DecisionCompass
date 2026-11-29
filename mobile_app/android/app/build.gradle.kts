@@ -34,7 +34,7 @@ val admobAppIdKey = "ADMOB_ANDROID_APP_ID"
 val androidAdIdKeys = listOf(admobAppIdKey) + adUnitKeys
 val adsRequested = decodedDartDefines["ADS_ENABLED"]?.let { it == "true" }
     ?: androidAdIdKeys.all { !decodedDartDefines[it].isNullOrEmpty() }
-val plusRequested = decodedDartDefines["PLUS_ENABLED"] == "true"
+val plusRequested = decodedDartDefines["PLUS_ENABLED"]?.let { it == "true" } ?: true
 val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
 val admobAppId = decodedDartDefines[admobAppIdKey]
     ?.takeIf { it.isNotBlank() }
