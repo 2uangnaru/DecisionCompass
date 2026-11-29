@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 
 import '../app_locale.dart';
@@ -2002,7 +2001,6 @@ Future<void> showAstraCueVipStatusSheet(
   BuildContext context, {
   required AppLocale locale,
   required ReadingEnergySnapshot snapshot,
-  PlusEntitlementController? plus,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -2012,7 +2010,6 @@ Future<void> showAstraCueVipStatusSheet(
     builder: (sheetContext) => AstraCueVipStatusSheet(
       locale: locale,
       snapshot: snapshot,
-      plus: plus,
     ),
   );
 }
@@ -2023,12 +2020,10 @@ class AstraCueVipStatusSheet extends StatelessWidget {
     super.key,
     required this.locale,
     required this.snapshot,
-    this.plus,
   });
 
   final AppLocale locale;
   final ReadingEnergySnapshot snapshot;
-  final PlusEntitlementController? plus;
 
   @override
   Widget build(BuildContext context) {
@@ -2202,10 +2197,6 @@ class AstraCueVipStatusSheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (kDebugMode && (plus?.acceptDemoProofs ?? false)) ...[
-                  const SizedBox(height: 12),
-                  _DebugTierCheatBar(plus: plus!),
-                ],
               ],
             ),
           ),
@@ -2734,11 +2725,6 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
                       ],
                     ),
                   ),
-                  if (kDebugMode &&
-                      (widget.plus?.acceptDemoProofs ?? false)) ...[
-                    const SizedBox(height: 10),
-                    _DebugTierCheatBar(plus: widget.plus!),
-                  ],
                 ],
               ),
             ),
@@ -3085,83 +3071,6 @@ class _LiteCtaButton extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Debug-only QA switcher (`kDebugMode && plus.acceptDemoProofs`) allowing the
-/// owner to toggle Free / Lite / Plus in 1 tap during device testing. Compiled
-/// out completely from release store builds.
-class _DebugTierCheatBar extends StatelessWidget {
-  const _DebugTierCheatBar({required this.plus});
-
-  final PlusEntitlementController plus;
-
-  @override
-  Widget build(BuildContext context) {
-    final current = plus.tier;
-    Widget chip(String label, AccessTier target) {
-      final active = current == target;
-      return Expanded(
-        child: GestureDetector(
-          key: Key('debug_cheat_tier_${target.name}'),
-          onTap: () async {
-            await plus.debugSetDemoTier(target);
-            if (context.mounted) Navigator.of(context).pop();
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            decoration: BoxDecoration(
-              color: active
-                  ? CompassColors.gold.withValues(alpha: 0.22)
-                  : Colors.white.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: active
-                    ? CompassColors.gold.withValues(alpha: 0.8)
-                    : Colors.white.withValues(alpha: 0.14),
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              style: TextStyle(
-                color: active ? const Color(0xFFFFE8A3) : CompassColors.muted,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-      ),
-      child: Row(
-        children: [
-          const Text(
-            'QA:',
-            style: TextStyle(
-              color: CompassColors.muted,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.6,
-            ),
-          ),
-          const SizedBox(width: 6),
-          chip('Free', AccessTier.free),
-          const SizedBox(width: 5),
-          chip('Lite', AccessTier.lite),
-          const SizedBox(width: 5),
-          chip('Plus', AccessTier.plus),
-        ],
       ),
     );
   }

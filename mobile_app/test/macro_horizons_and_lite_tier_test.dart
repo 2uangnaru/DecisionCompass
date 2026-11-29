@@ -334,38 +334,5 @@ void main() {
         PlusVerdict.invalid,
       );
     });
-
-    test('debugSetDemoTier toggles Free/Lite/Plus only when acceptDemoProofs is true', () async {
-      final demoPlus = PlusEntitlementController(
-        store: DemoPlusStore(delay: Duration.zero),
-        verifier: const DemoPlusVerifier(),
-        productId: PlusBillingConfig.defaultProductId,
-        liteProductId: PlusBillingConfig.defaultLiteProductId,
-        upgradeProductId: PlusBillingConfig.defaultUpgradeProductId,
-        requireSupportedSaleClaims: false,
-        acceptDemoProofs: true,
-      );
-      await demoPlus.debugSetDemoTier(AccessTier.lite);
-      expect(demoPlus.tier, AccessTier.lite);
-      await demoPlus.debugSetDemoTier(AccessTier.plus);
-      expect(demoPlus.tier, AccessTier.plus);
-      await demoPlus.debugSetDemoTier(AccessTier.free);
-      expect(demoPlus.tier, AccessTier.free);
-      demoPlus.dispose();
-
-      // Store builds (acceptDemoProofs: false) completely ignore debugSetDemoTier.
-      final storePlus = PlusEntitlementController(
-        store: DemoPlusStore(delay: Duration.zero),
-        verifier: plusVerifierFor(PlusBillingConfig.fromEnvironment()),
-        productId: PlusBillingConfig.defaultProductId,
-        liteProductId: PlusBillingConfig.defaultLiteProductId,
-        upgradeProductId: PlusBillingConfig.defaultUpgradeProductId,
-        requireSupportedSaleClaims: false,
-        acceptDemoProofs: false,
-      );
-      await storePlus.debugSetDemoTier(AccessTier.plus);
-      expect(storePlus.tier, AccessTier.free);
-      storePlus.dispose();
-    });
   });
 }
