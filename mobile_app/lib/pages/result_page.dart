@@ -619,32 +619,41 @@ class _ResultPageState extends State<ResultPage>
               },
               const SizedBox(height: 24),
               if (reading.status == engine.ReadingStatus.ready ||
-                  reading.status == engine.ReadingStatus.balanced) ...[
-                _CosmicContextCard(
-                  guidance: resolveActionGuidance(
-                    locale: widget.dependencies.localeController.locale,
-                    reading: reading,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                _ActionGuidanceCard(
-                  guidance: resolveActionGuidance(
-                    locale: widget.dependencies.localeController.locale,
-                    reading: reading,
-                  ),
-                  blurred: _currentEnergySnapshot().isAdFree
-                      ? false
-                      : (_guidanceLocked != false),
-                  onWatchAd: _currentEnergySnapshot().isAdFree
-                      ? null
-                      : (_guidanceLocked == true ? _watchAdForGuidance : null),
-                ),
-                if (_period != TimePeriod.now &&
-                    reading.luckyWindows.isNotEmpty) ...[
+                  reading.status == engine.ReadingStatus.balanced) ...() {
+                final resolvedGuidance = resolveActionGuidance(
+                  locale: widget.dependencies.localeController.locale,
+                  reading: reading,
+                );
+                return <Widget>[
+                  _CosmicContextCard(guidance: resolvedGuidance),
                   const SizedBox(height: 14),
-                  _LuckyWindows(reading: reading, period: _period),
-                ],
-              ],
+                  _ActionGuidanceCard(
+                    guidance: resolvedGuidance,
+                    blurred: _currentEnergySnapshot().isAdFree
+                        ? false
+                        : (_guidanceLocked != false),
+                    onWatchAd: _currentEnergySnapshot().isAdFree
+                        ? null
+                        : (_guidanceLocked == true
+                              ? _watchAdForGuidance
+                              : null),
+                  ),
+                  if (_period != TimePeriod.now &&
+                      reading.luckyWindows.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    _LuckyWindows(reading: reading, period: _period),
+                  ],
+                  if (_period.isMacroHorizon &&
+                      resolvedGuidance.conclusion != null &&
+                      resolvedGuidance.conclusion!.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    _MacroConclusionCard(
+                      title: resolvedGuidance.conclusionTitle ?? '',
+                      conclusion: resolvedGuidance.conclusion!,
+                    ),
+                  ],
+                ];
+              }(),
               if (!_currentEnergySnapshot().isPlusActive) ...[
                 const SizedBox(height: 18),
                 AnalysisEnergyPlusCard(
@@ -1353,6 +1362,77 @@ class _LuckyWindows extends StatelessWidget {
             key: const Key('result_lucky_times_caveat'),
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: CompassColors.muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Executive closing synthesis card rendered exclusively for Macro Horizons
+/// (`week`, `month`, `quarter`, `year`), distilling the multi-tradition reading
+/// into one cohesive bottom-line takeaway.
+class _MacroConclusionCard extends StatelessWidget {
+  const _MacroConclusionCard({
+    required this.title,
+    required this.conclusion,
+  });
+
+  final String title;
+  final String conclusion;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('result_macro_conclusion'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            CompassColors.gold.withValues(alpha: 0.14),
+            Colors.white.withValues(alpha: 0.05),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: CompassColors.gold.withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.explore_rounded,
+                color: Color(0xFFFFE8A3),
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: const Color(0xFFFFE8A3),
+                    letterSpacing: trackingFor(context, 1.3),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            conclusion,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: CompassColors.text,
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              height: 1.55,
+            ),
           ),
         ],
       ),

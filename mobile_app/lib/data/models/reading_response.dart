@@ -4,6 +4,7 @@ import 'decision_mode.dart';
 import 'engine_warning.dart';
 import 'json_types.dart';
 import 'lucky_window.dart';
+import 'macro_profile.dart';
 import 'reading_category.dart';
 import 'reading_input_snapshot.dart';
 import 'reading_percentages.dart';
@@ -78,6 +79,7 @@ class ReadingResponse {
     required List<LuckyWindow> luckyWindows,
     this.windowStatus,
     this.dailyBrief,
+    this.macroProfile,
     this.consumeUnlock,
     this.monetizationHandledByApp,
   }) : providers = Map.unmodifiable(providers),
@@ -129,6 +131,7 @@ class ReadingResponse {
 
   final WindowStatus? windowStatus;
   final DailyBrief? dailyBrief;
+  final MacroProfile? macroProfile;
 
   /// Only ever `false` in practice (set on the elapsed-period state); entitlement
   /// policy itself belongs to the app, not the engine.
@@ -156,6 +159,7 @@ class ReadingResponse {
     final rawAxisScores = optionalField<JsonMap>(json, 'axisScores', ctx);
     final rawWindowStatus = optionalField<String>(json, 'windowStatus', ctx);
     final rawDailyBrief = optionalField<JsonMap>(json, 'dailyBrief', ctx);
+    final rawMacroProfile = optionalField<JsonMap>(json, 'macroProfile', ctx);
     final rawWarnings = requireField<List<dynamic>>(json, 'warnings', ctx);
     final rawLuckyWindows = requireField<List<dynamic>>(
       json,
@@ -223,6 +227,9 @@ class ReadingResponse {
       dailyBrief: rawDailyBrief == null
           ? null
           : DailyBrief.fromJson(rawDailyBrief),
+      macroProfile: rawMacroProfile == null
+          ? null
+          : MacroProfile.fromJson(rawMacroProfile),
       consumeUnlock: optionalField<bool>(json, 'consumeUnlock', ctx),
       monetizationHandledByApp: optionalField<bool>(
         json,
@@ -255,6 +262,7 @@ class ReadingResponse {
     'luckyWindows': luckyWindows.map((w) => w.toJson()).toList(),
     if (windowStatus != null) 'windowStatus': windowStatus!.toJson(),
     if (dailyBrief != null) 'dailyBrief': dailyBrief!.toJson(),
+    if (macroProfile != null) 'macroProfile': macroProfile!.toJson(),
     if (consumeUnlock != null) 'consumeUnlock': consumeUnlock,
     if (monetizationHandledByApp != null)
       'monetizationHandledByApp': monetizationHandledByApp,

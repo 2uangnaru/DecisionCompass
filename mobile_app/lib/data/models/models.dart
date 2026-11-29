@@ -18,6 +18,7 @@ export 'decision_mode.dart';
 export 'engine_warning.dart';
 export 'json_types.dart';
 export 'lucky_window.dart';
+export 'macro_profile.dart';
 export 'reading_category.dart';
 export 'reading_input_snapshot.dart';
 export 'reading_percentages.dart';

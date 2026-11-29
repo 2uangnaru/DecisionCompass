@@ -438,6 +438,10 @@ class _RitualPageState extends State<RitualPage>
   @override
   void initState() {
     super.initState();
+    // Defense-in-depth: never start selected on a macro horizon unless Plus is active.
+    if (_isMacroTierLocked(_period)) {
+      _period = TimePeriod.now;
+    }
     _isQuotaExhaustedOverride = widget.isQuotaExhausted;
     final now = widget.dependencies.nowLocal();
     final quota = widget.dependencies.quotaManager;
@@ -712,6 +716,12 @@ class _RitualPageState extends State<RitualPage>
 
   Future<void> _revealAvailable() async {
     if (_locked) return;
+    // Second-layer Plus gate: even if entitlement changed after screen open,
+    // macro horizons (week/month/quarter/year) can ONLY run on active Plus.
+    if (_isMacroTierLocked(_period)) {
+      await _openMacroPaywall(_period);
+      return;
+    }
     if (_isCooldown || _isQuotaExhausted) {
       _notifyCooldownLocked();
       return;

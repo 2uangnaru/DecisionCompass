@@ -9,6 +9,7 @@ import 'action_guidance/action_guidance_vi.dart';
 import 'action_guidance/action_guidance_zh.dart';
 import 'action_guidance/cosmic_headline_composer.dart';
 import 'action_guidance/cosmic_time_anchor.dart';
+import 'action_guidance/macro/macro_guidance_composer.dart';
 import 'models/models.dart';
 
 /// The short reflection shown beneath a reading result.
@@ -25,6 +26,8 @@ class ActionGuidance {
     required this.avoid,
     required this.shouldDoTag,
     required this.avoidTag,
+    this.conclusionTitle,
+    this.conclusion,
   });
 
   /// Section title for action guidance, e.g. "CHỈ DẪN HÀNH ĐỘNG".
@@ -47,6 +50,12 @@ class ActionGuidance {
 
   /// Localized label for [avoid], e.g. "Avoid:", "忌:", "Tránh:", "Lưu ý:".
   final String avoidTag;
+
+  /// Optional macro-only closing synthesis card heading (e.g. "ĐÚC KẾT CHU KỲ").
+  final String? conclusionTitle;
+
+  /// Optional macro-only executive synthesis paragraph distilling the reading.
+  final String? conclusion;
 }
 
 CosmicLean _leanOf(ReadingResponse reading) {
@@ -108,8 +117,21 @@ ActionGuidance resolveActionGuidance({
   required ReadingResponse reading,
 }) {
   final tags = _tagsFor(locale);
-  final table = _copyFor(locale);
   final lean = reading.mode.legacy ? CosmicLean.balanced : _leanOf(reading);
+
+  if (reading.period.isMacroHorizon) {
+    return resolveMacroActionGuidance(
+      locale: locale,
+      reading: reading,
+      lean: lean,
+      title: tags.$1,
+      contextTitle: _contextTitleFor(locale),
+      shouldDoTag: tags.$2,
+      avoidTag: tags.$3,
+    );
+  }
+
+  final table = _copyFor(locale);
   final category = reading.category;
   final period = reading.period.wireValue;
   final variant = _resolveVariant(reading);
