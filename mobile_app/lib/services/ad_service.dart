@@ -6,9 +6,11 @@ import 'package:flutter/widgets.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../analytics/analytics_service.dart';
+import 'ad_diagnostics.dart';
 import 'ad_policy.dart';
 import 'ad_runtime.dart';
 import 'banner_ad.dart';
+import 'level_play_network.dart';
 export 'ad_runtime.dart';
 
 /// Google's TEST units and compile-time production configuration.
@@ -101,6 +103,7 @@ class AdMobService extends ManagedAdService {
     AnalyticsService analytics = const NoopAnalyticsService(),
   }) : super(
          backend: GoogleAdsBackend(interstitialUnit: adUnitId),
+         preferredNetwork: LevelPlayNetwork.configuredForAndroid(),
          policy: AdPolicy(store: SharedPreferencesAdPolicyStore()),
          analytics: analytics,
        );
@@ -116,7 +119,9 @@ class GoogleAdsBackend implements AdsBackend, BannerBackend {
   Future<void> _startSdk() async {
     try {
       await MobileAds.instance.initialize();
+      AdDiagnostics.record('AdMob SDK initialized');
     } catch (_) {
+      AdDiagnostics.record('AdMob SDK initialization threw');
       _sdkInitialization = null;
       rethrow;
     }
@@ -132,9 +137,11 @@ class GoogleAdsBackend implements AdsBackend, BannerBackend {
     ConsentInformation.instance.requestConsentInfoUpdate(
       ConsentRequestParameters(),
       () {
+        AdDiagnostics.record('UMP update: success');
         if (!done.isCompleted) done.complete(true);
       },
-      (_) {
+      (error) {
+        AdDiagnostics.record('UMP update: code ${error.errorCode}');
         if (!done.isCompleted) done.complete(false);
       },
     );
@@ -151,6 +158,9 @@ class GoogleAdsBackend implements AdsBackend, BannerBackend {
   ) async {
     var outcome = ConsentFormOutcome.failed;
     await present((error) {
+      if (error != null) {
+        AdDiagnostics.record('UMP form: code ${error.errorCode}');
+      }
       outcome = error == null
           ? ConsentFormOutcome.completed
           : ConsentFormOutcome.failed;
@@ -193,6 +203,7 @@ class GoogleAdsBackend implements AdsBackend, BannerBackend {
       width,
     );
     if (size == null) return null;
+    AdDiagnostics.record('AdMob banner: request');
     return GoogleBannerHandle(
       BannerAd(
         adUnitId: unit,
@@ -200,8 +211,14 @@ class GoogleAdsBackend implements AdsBackend, BannerBackend {
         // Ordinary anchored banner, deliberately not collapsible.
         request: const AdRequest(),
         listener: BannerAdListener(
-          onAdLoaded: (_) => callbacks.loaded(),
-          onAdFailedToLoad: (_, _) => callbacks.failed(),
+          onAdLoaded: (_) {
+            AdDiagnostics.record('AdMob banner: loaded');
+            callbacks.loaded();
+          },
+          onAdFailedToLoad: (_, error) {
+            AdDiagnostics.record('AdMob banner load: code ${error.code}');
+            callbacks.failed();
+          },
           onAdImpression: (_) => callbacks.impression(),
           onAdClicked: (_) => callbacks.clicked(),
           onAdOpened: (_) => callbacks.opened(),
@@ -225,7 +242,10 @@ class GoogleAdsBackend implements AdsBackend, BannerBackend {
         request: const AdRequest(),
         adLoadCallback: InterstitialAdLoadCallback(
           onAdLoaded: (ad) => onLoaded(GoogleFullscreenAd(interstitial: ad)),
-          onAdFailedToLoad: (_) => onFailed(),
+          onAdFailedToLoad: (error) {
+            AdDiagnostics.record('AdMob interstitial load: code ${error.code}');
+            onFailed();
+          },
         ),
       );
     }
@@ -234,7 +254,10 @@ class GoogleAdsBackend implements AdsBackend, BannerBackend {
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) => onLoaded(GoogleFullscreenAd(rewarded: ad)),
-        onAdFailedToLoad: (_) => onFailed(),
+        onAdFailedToLoad: (error) {
+          AdDiagnostics.record('AdMob rewarded load: code ${error.code}');
+          onFailed();
+        },
       ),
     );
   }

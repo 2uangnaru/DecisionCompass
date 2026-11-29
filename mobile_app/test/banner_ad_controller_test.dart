@@ -77,6 +77,39 @@ void main() {
     expect(backend.banners, isEmpty);
   });
 
+  bannerTest('a failed preferred banner retries with the fallback SDK', (
+    tester,
+  ) async {
+    final preferred = FakeBannerBackend();
+    controller.dispose();
+    ads.dispose();
+    ads = ManagedAdService(
+      backend: backend,
+      preferredNetwork: preferred,
+      policy: AdPolicy(store: MemoryAdPolicyStore()..day = '2026-10-20'),
+    );
+    controller = BannerAdController(
+      ads: ads,
+      backend: ads.banners!,
+      placement: BannerPlacement.home,
+    );
+    await ads.initialize();
+    controller.configure(width: 360, active: true);
+    await tester.pump();
+    expect(preferred.banners, hasLength(1));
+    expect(backend.initializeCount, 0);
+    final first = preferred.banners.single;
+    first.callbacks.failed();
+    await tester.pump(const Duration(seconds: 2));
+    expect(first.disposals, 1);
+    expect(backend.initializeCount, 1);
+    final fallback = backend.banners.single;
+    first.callbacks.loaded();
+    expect(controller.visibleAd, isNull);
+    fallback.callbacks.loaded();
+    expect(controller.visibleAd, same(fallback));
+  });
+
   bannerTest(
     'one request despite repeat configure; hidden and zero width do not load',
     (tester) async {

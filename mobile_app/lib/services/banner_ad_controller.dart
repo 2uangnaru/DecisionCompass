@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../analytics/analytics_event.dart';
 import '../analytics/analytics_service.dart';
+import 'ad_diagnostics.dart';
 import 'ad_runtime.dart';
 import 'banner_ad.dart';
 
@@ -33,10 +34,17 @@ class BannerAdController extends ChangeNotifier {
 
   BannerSize? get size => _size;
   int get width => _width;
+  bool get isLoaded => !_disposed && _loaded;
   BannerHandle? get visibleAd =>
       !_disposed && _active && ads.presentation.value.canPresent && _loaded
       ? _ad
       : null;
+  MountedBannerHandle? get mountedAd {
+    final ad = _ad;
+    return ad is MountedBannerHandle ? ad : null;
+  }
+
+  bool get showMountedAd => _mayLoad;
 
   /// Called after layout, not from build. Repeated builds/ticks are no-ops.
   void configure({required int width, required bool active}) {
@@ -70,6 +78,7 @@ class BannerAdController extends ChangeNotifier {
         unawaited(_load());
       }
     }
+    mountedAd?.setVisible(_mayLoad);
     notifyListeners();
   }
 
@@ -106,6 +115,7 @@ class BannerAdController extends ChangeNotifier {
     var overlayOpened = false;
     void failed(String reason) {
       if (!current()) return;
+      AdDiagnostics.record('Banner ${placement.name}: $reason');
       _event('load_failed', reason: reason);
       // Once initially loaded, retain the view: SDK auto-refresh handles
       // refresh failures. Never run a second retry loop beside that SDK.
@@ -119,7 +129,11 @@ class BannerAdController extends ChangeNotifier {
     _timeout = Timer(loadTimeout, () => failed('load_timeout'));
     _event('request');
     try {
-      final handle = await backend.createBanner(
+      final source = backend;
+      final createBanner = _failures.isOdd && source is AlternateBannerBackend
+          ? source.createAlternateBanner
+          : source.createBanner;
+      final handle = await createBanner(
         width: _width,
         callbacks: BannerCallbacks(
           loaded: () {
@@ -186,6 +200,7 @@ class BannerAdController extends ChangeNotifier {
       }
       _ad = handle;
       _size = handle.size;
+      mountedAd?.setVisible(true);
       // Geometry resolves before the creative loads, so a creative refresh
       // never changes the slot's height or moves buttons.
       notifyListeners();

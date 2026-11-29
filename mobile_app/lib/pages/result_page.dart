@@ -70,8 +70,79 @@ class ResultPage extends StatefulWidget {
   State<ResultPage> createState() => _ResultPageState();
 }
 
-class _ResultPageState extends State<ResultPage> with WidgetsBindingObserver {
+class _ResultPageState extends State<ResultPage>
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   engine.ReadingResponse get reading => widget.reading;
+
+  /// Top floating notice matching RitualPage/HomePage so repeated taps never
+  /// queue SnackBars.
+  String? _notice;
+  Timer? _noticeTimer;
+  bool _noticeHolding = false;
+  static const Duration _noticeDuration = Duration(milliseconds: 3000);
+
+  late final AnimationController _noticeAnimation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+    reverseDuration: const Duration(milliseconds: 300),
+  );
+
+  late final Animation<double> _noticeFade = CurvedAnimation(
+    parent: _noticeAnimation,
+    curve: Curves.easeOut,
+    reverseCurve: Curves.easeIn,
+  );
+
+  late final Animation<Offset> _noticeSlide =
+      Tween<Offset>(begin: const Offset(-0.18, 0), end: Offset.zero).animate(
+        CurvedAnimation(
+          parent: _noticeAnimation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: const Threshold(0),
+        ),
+      );
+
+  void _showNotice(String message) {
+    if (_noticeHolding && _notice == message) return;
+    _noticeTimer?.cancel();
+    setState(() {
+      _notice = message;
+      _noticeHolding = true;
+    });
+    if (MediaQuery.of(context).disableAnimations) {
+      _noticeAnimation.value = 1;
+    } else {
+      _noticeAnimation.forward(from: 0);
+    }
+    _noticeTimer = Timer(_noticeDuration, _hideNotice);
+  }
+
+  void _hideNotice() {
+    if (!mounted || _notice == null) return;
+    _noticeHolding = false;
+    if (MediaQuery.of(context).disableAnimations) {
+      _noticeAnimation.value = 0;
+      setState(() => _notice = null);
+      return;
+    }
+    _noticeAnimation.reverse().then((_) {
+      if (mounted && _noticeAnimation.value == 0) {
+        setState(() => _notice = null);
+      }
+    });
+  }
+
+  Widget _noticeOverlay() {
+    final message = _notice;
+    if (message == null) return const SizedBox.shrink();
+    return CelestialFloatingNotice(
+      message: message,
+      opacity: _noticeFade,
+      position: _noticeSlide,
+      noticeKey: const Key('result_ad_notice'),
+      iconKey: const Key('result_notice_hourglass_icon'),
+    );
+  }
 
   /// The reader's current local day, watched rather than read once at build:
   /// a Result left open past midnight stops being "today", and its unread
@@ -159,6 +230,8 @@ class _ResultPageState extends State<ResultPage> with WidgetsBindingObserver {
   void dispose() {
     _dayChangeTimer?.cancel();
     _cooldownTimer?.cancel();
+    _noticeTimer?.cancel();
+    _noticeAnimation.dispose();
     widget.dependencies.quotaManager.removeListener(_onQuotaChanged);
     widget.dependencies.plus?.removeListener(_onPlusChanged);
     WidgetsBinding.instance.removeObserver(this);
@@ -291,8 +364,7 @@ class _ResultPageState extends State<ResultPage> with WidgetsBindingObserver {
     }
     final notice = rewardOutcomeNotice(AppLocalizations.of(context), outcome);
     if (notice != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(notice)));
+      _showNotice(notice);
     }
   }
 
@@ -445,8 +517,10 @@ class _ResultPageState extends State<ResultPage> with WidgetsBindingObserver {
       child: CelestialScaffold(
         topColor: palette.top,
         bottomColor: palette.bottom,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
           child: Column(
             children: [
               Row(
@@ -651,6 +725,9 @@ class _ResultPageState extends State<ResultPage> with WidgetsBindingObserver {
               ),
             ],
           ),
+        ),
+            _noticeOverlay(),
+          ],
         ),
       ),
     );

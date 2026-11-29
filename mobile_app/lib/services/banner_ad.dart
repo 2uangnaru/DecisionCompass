@@ -32,9 +32,21 @@ abstract interface class BannerHandle {
   Future<void> dispose();
 }
 
+/// Native views that must be mounted before their first load.
+abstract interface class MountedBannerHandle implements BannerHandle {
+  void setVisible(bool visible);
+}
+
 /// Implemented alongside AdsBackend, but not a fullscreen cache format.
 abstract interface class BannerBackend {
   Future<BannerHandle?> createBanner({
+    required int width,
+    required BannerCallbacks callbacks,
+  });
+}
+
+abstract interface class AlternateBannerBackend implements BannerBackend {
+  Future<BannerHandle?> createAlternateBanner({
     required int width,
     required BannerCallbacks callbacks,
   });

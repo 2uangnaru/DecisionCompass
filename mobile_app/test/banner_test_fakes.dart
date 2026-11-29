@@ -26,10 +26,21 @@ class FakeBannerHandle implements BannerHandle {
   Future<void> dispose() async => disposals++;
 }
 
+class FakeMountedBannerHandle extends FakeBannerHandle
+    implements MountedBannerHandle {
+  FakeMountedBannerHandle(super.size, super.callbacks, super.index);
+
+  bool visible = false;
+
+  @override
+  void setVisible(bool visible) => this.visible = visible;
+}
+
 class FakeBannerBackend extends FakeAdsBackend implements BannerBackend {
   final banners = <FakeBannerHandle>[];
   Completer<BannerHandle?>? pendingCreation;
   bool throwOnCreate = false, throwOnBannerLoad = false, noSize = false;
+  bool mountBeforeLoad = false;
   int bannerHeight = 50;
   @override
   Future<BannerHandle?> createBanner({
@@ -38,11 +49,11 @@ class FakeBannerBackend extends FakeAdsBackend implements BannerBackend {
   }) async {
     if (throwOnCreate) throw StateError('sdk-private-payload');
     if (noSize) return null;
-    final ad = FakeBannerHandle(
-      BannerSize(width, bannerHeight),
-      callbacks,
-      banners.length,
-    )..throwOnLoad = throwOnBannerLoad;
+    final size = BannerSize(width, bannerHeight);
+    final ad = mountBeforeLoad
+        ? FakeMountedBannerHandle(size, callbacks, banners.length)
+        : FakeBannerHandle(size, callbacks, banners.length);
+    ad.throwOnLoad = throwOnBannerLoad;
     banners.add(ad);
     return pendingCreation?.future ?? ad;
   }

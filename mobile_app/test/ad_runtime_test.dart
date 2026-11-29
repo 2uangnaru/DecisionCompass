@@ -48,6 +48,17 @@ void main() {
     if (viewed) await service.markReadingViewed(clock);
   }
 
+  void usePreferredNetwork(AdNetwork preferred) {
+    service.dispose();
+    service = ManagedAdService(
+      backend: backend,
+      policy: AdPolicy(store: store),
+      preferredNetwork: preferred,
+      nowUtc: () => clock,
+      nowLocal: () => clock,
+    );
+  }
+
   Future<void> advance(WidgetTester tester, Duration by) async {
     clock = clock.add(by);
     await tester.pump(by);
@@ -107,6 +118,118 @@ void main() {
     expect(service.isInterstitialLoaded, true);
     expect(service.isRewardedLoaded, true);
   });
+
+  adTest('consent refusal prevents both networks from initializing', (
+    tester,
+  ) async {
+    final preferred = FakeAdsBackend();
+    usePreferredNetwork(preferred);
+    backend.consent = false;
+    await init();
+    expect(preferred.initializeCount, 0);
+    expect(backend.initializeCount, 0);
+    expect(preferred.loads, isEmpty);
+    expect(backend.loads, isEmpty);
+  });
+
+  adTest('preferred SDK initialization failure falls back before loads', (
+    tester,
+  ) async {
+    final preferred = FakeAdsBackend()..sdkFails = true;
+    usePreferredNetwork(preferred);
+    await init();
+    expect(preferred.initializeCount, 1);
+    expect(preferred.loads, isEmpty);
+    expect(backend.initializeCount, 1);
+    expect(backend.loads.map((load) => load.format), AdFormat.values);
+  });
+
+  adTest('only the failed format uses the fallback on its next attempt', (
+    tester,
+  ) async {
+    final preferred = FakeAdsBackend();
+    usePreferredNetwork(preferred);
+    await init();
+    expect(preferred.loads.map((load) => load.format), AdFormat.values);
+    expect(backend.initializeCount, 0);
+
+    final first = preferred.requests(AdFormat.rewarded).single;
+    first.failed();
+    await advance(tester, const Duration(seconds: 2));
+
+    expect(backend.initializeCount, 1);
+    expect(backend.requests(AdFormat.interstitial), isEmpty);
+    expect(backend.requests(AdFormat.rewarded), hasLength(1));
+    final stale = FakeFullscreenAd();
+    first.loaded(stale);
+    expect(stale.disposeCount, 1);
+    expect(service.isRewardedLoaded, false);
+    backend.ready(AdFormat.rewarded);
+    expect(service.isRewardedLoaded, true);
+  });
+
+  adTest('slow preferred startup falls back, then recovers future requests', (
+    tester,
+  ) async {
+    final preferred = FakeAdsBackend()..sdkInit = Completer<void>();
+    usePreferredNetwork(preferred);
+    final initializing = init();
+    await tester.pump();
+    expect(preferred.initializeCount, 1);
+    expect(backend.initializeCount, 0);
+    await advance(tester, const Duration(seconds: 5));
+    await initializing;
+    expect(backend.loads, hasLength(2));
+    preferred.sdkInit!.complete();
+    await tester.pump();
+    expect(preferred.loads, isEmpty);
+    expect(backend.loads, hasLength(2));
+    backend.requests(AdFormat.interstitial).single.failed();
+    await advance(tester, const Duration(seconds: 2));
+    expect(preferred.requests(AdFormat.interstitial), hasLength(1));
+    expect(preferred.requests(AdFormat.rewarded), isEmpty);
+    expect(backend.loads, hasLength(2));
+  });
+
+  adTest('late preferred startup cannot start ads after consent changes', (
+    tester,
+  ) async {
+    final preferred = FakeAdsBackend()..sdkInit = Completer<void>();
+    usePreferredNetwork(preferred);
+    final initializing = init();
+    await tester.pump();
+    await advance(tester, const Duration(seconds: 5));
+    await initializing;
+    backend.consent = false;
+    await service.showPrivacyOptions();
+    preferred.sdkInit!.complete();
+    await tester.pump();
+    expect(preferred.loads, isEmpty);
+    expect(service.presentation.value.canRequestAds, false);
+  });
+
+  adTest(
+    'backgrounding during fallback SDK init cancels load without incrementing failures',
+    (tester) async {
+      final preferred = FakeAdsBackend();
+      backend.sdkInit = Completer<void>();
+      usePreferredNetwork(preferred);
+      await init();
+      preferred.requests(AdFormat.rewarded).single.failed();
+      await advance(tester, const Duration(seconds: 2));
+      expect(backend.initializeCount, 1);
+      service.setForeground(false);
+      backend.sdkInit!.complete();
+      await tester.pump();
+      expect(backend.requests(AdFormat.rewarded), isEmpty);
+      // Returning to foreground retries fallback immediately (no extra backoff).
+      service.setForeground(true);
+      await tester.pump();
+      expect(backend.requests(AdFormat.rewarded), isEmpty);
+      await advance(tester, const Duration(seconds: 2));
+      expect(backend.requests(AdFormat.rewarded), hasLength(1));
+    },
+  );
   adTest(
     'unviewed first day never shows even from History; no queued catch-up',
     (tester) async {
@@ -855,10 +978,13 @@ void main() {
       expect(service.presentation.value.canRequestAds, isTrue);
     });
 
-    test('an install that has viewed a reading shows banners at launch', () async {
-      store.day = '2026-10-20';
-      await service.initialize();
-      expect(service.presentation.value.canRequestAds, isTrue);
-    });
+    test(
+      'an install that has viewed a reading shows banners at launch',
+      () async {
+        store.day = '2026-10-20';
+        await service.initialize();
+        expect(service.presentation.value.canRequestAds, isTrue);
+      },
+    );
   });
 }

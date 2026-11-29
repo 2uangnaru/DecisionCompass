@@ -808,3 +808,113 @@ class _AstralHourglassPainter extends CustomPainter {
   bool shouldRepaint(covariant _AstralHourglassPainter oldDelegate) =>
       oldDelegate.color != color;
 }
+
+/// Top floating status/ad notice shared across screens (Home, Ritual, Result).
+///
+/// Always sits in a [Stack] above scrollable content via [IgnorePointer] so it
+/// never shifts layout, never blocks taps underneath, never queues repeated
+/// SnackBars on rapid taps, and never covers bottom [AdBannerSlot]s.
+class CelestialFloatingNotice extends StatelessWidget {
+  const CelestialFloatingNotice({
+    super.key,
+    required this.message,
+    required this.opacity,
+    required this.position,
+    this.top = 0,
+    this.noticeKey,
+    this.iconKey,
+    this.isSuccess = false,
+    this.isWarning = false,
+  });
+
+  final String message;
+  final Animation<double> opacity;
+  final Animation<Offset> position;
+  final double top;
+  final Key? noticeKey;
+  final Key? iconKey;
+  final bool isSuccess;
+  final bool isWarning;
+
+  @override
+  Widget build(BuildContext context) {
+    final accentColor = isSuccess
+        ? CompassColors.gold
+        : isWarning
+        ? const Color(0xFFE27C7C)
+        : CompassColors.gold;
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: top,
+      child: IgnorePointer(
+        child: FadeTransition(
+          opacity: opacity,
+          child: SlideTransition(
+            position: position,
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              label: message,
+              excludeSemantics: true,
+              child: Container(
+                key: noticeKey,
+                margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: CompassColors.raised,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isWarning
+                        ? const Color(0xFFE27C7C).withValues(alpha: 0.45)
+                        : CompassColors.line,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 18,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: isSuccess
+                          ? Icon(
+                              Icons.auto_awesome,
+                              size: 18,
+                              color: accentColor,
+                            )
+                          : AstralHourglassIcon(
+                              key: iconKey,
+                              size: 18,
+                              color: accentColor,
+                            ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        message,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: CompassColors.text,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

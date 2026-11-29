@@ -3,6 +3,7 @@
 // page tests with a NoOp-derived service cannot.
 import 'package:decision_compass/analytics/analytics_service.dart';
 import 'package:decision_compass/app_profile.dart';
+import 'package:decision_compass/data/guidance_lock_store.dart';
 import 'package:decision_compass/data/history_entry.dart';
 import 'package:decision_compass/data/models/models.dart' as engine;
 import 'package:decision_compass/data/reading_quota_controller.dart';
@@ -21,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ads_test_fakes.dart';
 import 'analytics/analytics_flow_test.dart' show RecordingAnalytics;
+import 'banner_test_fakes.dart';
 import 'reading_test_rig.dart';
 
 final _profile = AppProfile(
@@ -409,4 +411,142 @@ void main() {
       expect(env.store.dismissed, isNotNull);
     });
   });
+
+  testWidgets(
+    'G: HomePage ad-not-ready notice matches Ritual top overlay, never queues on spam, and never covers banner',
+    (tester) async {
+      useScreen(tester, size: const Size(393, 900));
+      final backend = FakeBannerBackend();
+      final store = MemoryAdPolicyStore()..day = '2026-10-26';
+      final clock = DateTime(2026, 10, 26, 9);
+      final ads = ManagedAdService(
+        backend: backend,
+        policy: AdPolicy(store: store),
+        nowUtc: () => clock.toUtc(),
+        nowLocal: () => clock,
+      );
+      await ads.initialize();
+      try {
+        final quota = FakeReadingQuotaController(initialCooldown: true);
+        final rig = ReadingTestRig(
+          quotaManager: quota,
+          adService: ads,
+          localNow: clock,
+          liveLocalClock: () => clock,
+        );
+
+        await tester.pumpWidget(
+          localizedApp(
+            home: HomePage(profile: _profile, dependencies: rig.dependencies),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        backend.banners.single.callbacks.loaded();
+        await tester.pump();
+
+        final target = find.text('STAY');
+        await tester.ensureVisible(target);
+        await tester.pump();
+
+        // Spam-tap 6 times while rewarded ad has not loaded yet.
+        for (var i = 0; i < 6; i++) {
+          await tester.tap(target);
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final notice = find.byKey(const Key('home_ad_notice'));
+        final bannerSlot = find.byKey(const Key('banner_layout_slot'));
+        expect(notice, findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.text(rig.strings.adNotReady), findsOneWidget);
+        expect(
+          find.descendant(
+            of: notice,
+            matching: find.byType(AstralHourglassIcon),
+          ),
+          findsOneWidget,
+        );
+        expect(bannerSlot, findsOneWidget);
+
+        // Top floating notice must stay far above the bottom banner slot.
+        final noticeRect = tester.getRect(notice);
+        final bannerRect = tester.getRect(bannerSlot);
+        expect(noticeRect.bottom, lessThan(bannerRect.top));
+        expect(noticeRect.top, lessThan(120));
+
+        // Single 3s + 300ms cycle clears it completely (no 6x queued replays).
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(notice, findsNothing);
+        expect(find.text(rig.strings.adNotReady), findsNothing);
+      } finally {
+        ads.dispose();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
+    },
+  );
+
+  testWidgets(
+    'H: ResultPage guidance ad-not-ready uses top floating notice without SnackBar spam',
+    (tester) async {
+      useScreen(tester, size: const Size(393, 900));
+      final env = _Env()..viewedToday();
+      await _run(tester, env, () async {
+        final locks = (await tester.runAsync(() async {
+          final store = GuidanceLockStore();
+          for (var i = 0; i < 3; i++) {
+            await store.admit('seed_$i|YES_NO');
+          }
+          return store;
+        }))!;
+        final reading = fixtureResponse('ready_yes_no_now.json');
+        final rig = ReadingTestRig(
+          response: reading,
+          localNow: env.local,
+          liveLocalClock: () => env.local,
+          adService: env.ads,
+          guidanceLocks: locks,
+        );
+        await tester.pumpWidget(
+          localizedApp(
+            home: ResultPage(
+              reading: reading,
+              dependencies: rig.dependencies,
+              autoSave: true,
+              billableResult: true,
+            ),
+          ),
+        );
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final watchButton = find.byKey(
+          const Key('result_guidance_watch_ad_button'),
+        );
+        await tester.ensureVisible(watchButton);
+        await tester.pump();
+
+        for (var i = 0; i < 5; i++) {
+          await tester.tap(watchButton);
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pump(const Duration(milliseconds: 300));
+
+        final notice = find.byKey(const Key('result_ad_notice'));
+        expect(notice, findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.text(rig.strings.adNotReady), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(notice, findsNothing);
+      });
+    },
+  );
 }

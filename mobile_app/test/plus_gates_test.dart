@@ -293,8 +293,9 @@ void main() {
   testWidgets('Banner: Plus leaves no banner or blank slot on Home and '
       'Ritual, including after a purchase mid-screen', (tester) async {
     useScreen(tester, size: const Size(393, 900));
+    final bannerBackend = FakeBannerBackend();
     final ads = ManagedAdService(
-      backend: FakeBannerBackend(),
+      backend: bannerBackend,
       // A reading has been viewed; a new install has no banner before one.
       policy: AdPolicy(store: MemoryAdPolicyStore()..day = '2026-10-20'),
     );
@@ -315,7 +316,9 @@ void main() {
       ),
     );
     await settle(tester);
-    expect(slot, findsOneWidget, reason: 'free users keep the banner slot');
+    bannerBackend.banners.single.callbacks.loaded();
+    await tester.pump();
+    expect(slot, findsOneWidget, reason: 'free users keep the loaded banner slot');
     store.emit(update(PlusPurchaseStatus.purchased));
     for (var i = 0; i < 5; i++) {
       await tester.pump();

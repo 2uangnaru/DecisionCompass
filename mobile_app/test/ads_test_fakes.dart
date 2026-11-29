@@ -76,6 +76,7 @@ class FakeAdsBackend implements AdsBackend {
   bool consent = true;
   bool updateSucceeds = true, privacyRequired = false, sdkFails = false;
   Completer<bool>? update;
+  Completer<void>? sdkInit;
   ConsentFormOutcome formOutcome = ConsentFormOutcome.completed,
       privacyFormOutcome = ConsentFormOutcome.completed;
   Completer<ConsentFormOutcome>? form, privacyForm;
@@ -114,6 +115,7 @@ class FakeAdsBackend implements AdsBackend {
   Future<void> initializeSdk() async {
     initializeCount++;
     if (sdkFails) throw StateError('sdk');
+    await sdkInit?.future;
   }
 
   @override

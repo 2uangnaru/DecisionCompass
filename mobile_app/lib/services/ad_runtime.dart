@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../analytics/analytics_event.dart';
 import '../analytics/analytics_service.dart';
+import 'ad_diagnostics.dart';
 import 'ad_policy.dart';
 import 'banner_ad.dart';
 
@@ -66,9 +67,18 @@ abstract interface class FullscreenAd {
   Future<void> dispose();
 }
 
-/// Thin UMP/SDK primitives. Ordering, timeouts and retry live in
-/// [ManagedAdService], where they can be tested without the native SDK.
-abstract interface class AdsBackend {
+abstract interface class AdNetwork {
+  Future<void> initializeSdk();
+  Future<void> load(
+    AdFormat format,
+    void Function(FullscreenAd) onLoaded,
+    VoidCallback onFailed,
+  );
+}
+
+/// The Google UMP entry points also serve as the consent gate when a preferred
+/// network is configured. The coordinator owns ordering, timeouts and retry.
+abstract interface class AdsBackend implements AdNetwork {
   /// Consent-info update: true on success, false on an SDK error. It may never
   /// complete.
   Future<bool> updateConsentInfo();
@@ -82,12 +92,6 @@ abstract interface class AdsBackend {
   Future<ConsentFormOutcome> showPrivacyOptionsForm();
   Future<bool> canRequestAds();
   Future<bool> privacyOptionsRequired();
-  Future<void> initializeSdk();
-  Future<void> load(
-    AdFormat format,
-    void Function(FullscreenAd) onLoaded,
-    VoidCallback onFailed,
-  );
 }
 
 abstract class AdService {
@@ -178,6 +182,7 @@ class _Slot {
   bool loading = false;
   int generation = 0;
   int failures = 0;
+  bool tryFallback = false;
   Timer? timeout;
   Timer? retry;
   Timer? expiry;
@@ -185,19 +190,54 @@ class _Slot {
 
 /// One cached ad/format and one fullscreen lock across both formats.
 /// No future load ever replays a skipped placement.
-class ManagedAdService implements AdService {
+class ManagedAdService implements AdService, AlternateBannerBackend {
   ManagedAdService({
     required this.backend,
     required this.policy,
+    this.preferredNetwork,
     this.analytics = const NoopAnalyticsService(),
     DateTime Function()? nowUtc,
     DateTime Function()? nowLocal,
   }) : nowUtc = nowUtc ?? _utc,
        nowLocal = nowLocal ?? DateTime.now;
   final AdsBackend backend;
+  final AdNetwork? preferredNetwork;
+  bool _preferredReady = false;
   @override
   BannerBackend? get banners =>
-      backend is BannerBackend ? backend as BannerBackend : null;
+      preferredNetwork is BannerBackend && backend is BannerBackend
+      ? this
+      : backend is BannerBackend
+      ? backend as BannerBackend
+      : null;
+
+  @override
+  Future<BannerHandle?> createBanner({
+    required int width,
+    required BannerCallbacks callbacks,
+  }) => _preferredReady
+      ? (preferredNetwork as BannerBackend).createBanner(
+          width: width,
+          callbacks: callbacks,
+        )
+      : (backend as BannerBackend).createBanner(
+          width: width,
+          callbacks: callbacks,
+        );
+
+  @override
+  Future<BannerHandle?> createAlternateBanner({
+    required int width,
+    required BannerCallbacks callbacks,
+  }) async {
+    if (_preferredReady) await backend.initializeSdk();
+    if (_disposed || !_allowed || !_foreground) return null;
+    return (backend as BannerBackend).createBanner(
+      width: width,
+      callbacks: callbacks,
+    );
+  }
+
   final AdPolicy policy;
   final AnalyticsService analytics;
   final DateTime Function() nowUtc;
@@ -318,6 +358,9 @@ class ManagedAdService implements AdService {
   @override
   Future<void> initialize() => _initializing ??= _initialize();
   Future<void> _initialize() async {
+    AdDiagnostics.record(
+      'Runtime: ${preferredNetwork == null ? 'AdMob only' : 'LevelPlay + AdMob'}',
+    );
     await policy.initialize();
     _publishPresentation();
     await _exclusive(_gatherConsent);
@@ -383,15 +426,55 @@ class ManagedAdService implements AdService {
     final allowed = await _bounded(backend.canRequestAds);
     final required = await _bounded(backend.privacyOptionsRequired);
     if (!_consentCurrent(generation)) return;
+    AdDiagnostics.record('UMP canRequestAds: ${allowed ?? 'unavailable'}');
     if (required != null) _privacyRequired = required;
+    _preferredReady = false;
     var ready = false;
     if (allowed == true) {
-      ready =
-          await _bounded(() async {
-            await backend.initializeSdk();
-            return true;
-          }) ??
-          false;
+      final preferred = preferredNetwork;
+      if (preferred != null) {
+        final primaryStartup = Future<bool>.sync(() async {
+          await preferred.initializeSdk();
+          return true;
+        }).catchError((Object _) => false);
+        // Start fallback promptly on slow connections. A late success may
+        // still provide ads for the same consent session on future requests.
+        _preferredReady = await primaryStartup.timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => false,
+        );
+        if (!_consentCurrent(generation)) return;
+        AdDiagnostics.record(
+          'LevelPlay startup: ${_preferredReady ? 'ready' : 'failed or timed out'}',
+        );
+        if (!_preferredReady) {
+          unawaited(
+            primaryStartup.then((started) {
+              if (!started || !_consentCurrent(generation)) return;
+              _preferredReady = true;
+              _allowed = true;
+              _consentRetryable = false;
+              AdDiagnostics.record(
+                'LevelPlay startup: ready after fallback began',
+              );
+              _publishPresentation();
+              preloadInterstitial();
+              preloadRewarded();
+            }),
+          );
+        }
+      }
+      ready = _preferredReady;
+      if (!ready) {
+        final fallbackReady = await _bounded(() async {
+          await backend.initializeSdk();
+          return true;
+        });
+        AdDiagnostics.record(
+          'AdMob startup: ${fallbackReady == true ? 'ready' : 'failed or timed out'}',
+        );
+        ready = _preferredReady || fallbackReady == true;
+      }
       if (!_consentCurrent(generation)) return;
     }
     _allowed = ready;
@@ -481,6 +564,8 @@ class ManagedAdService implements AdService {
     slot.loading = true;
     final generation = ++slot.generation;
     FullscreenAd? acceptedAd;
+    final usePreferred = _preferredReady && !slot.tryFallback;
+    final source = usePreferred ? 'LevelPlay' : 'AdMob';
     _event('request', format);
     bool current() =>
         !_disposed &&
@@ -492,36 +577,49 @@ class ManagedAdService implements AdService {
       if (!current()) return;
       slot.timeout?.cancel();
       slot.loading = false;
+      slot.tryFallback = usePreferred;
+      AdDiagnostics.record('$source ${format.name}: $reason');
       _event('load_failed', format, reason: reason);
       _retry(format);
     }
 
     slot.timeout = Timer(loadTimeout, () => failed('load_timeout'));
-    try {
-      backend
-          .load(format, (ad) {
-            // A duplicate success must not dispose the same accepted object
-            // after it has moved out of the cache into a native fullscreen.
-            // Compare native ads, not wrappers: the Google adapter wraps
-            // every callback in a fresh object.
-            if (identical(acceptedAd?.identity, ad.identity)) return;
-            if (!current()) {
-              _discard(ad);
-              return;
-            }
-            acceptedAd = ad;
+    unawaited(
+      Future<void>.sync(() async {
+        if (_preferredReady && !usePreferred) {
+          await backend.initializeSdk();
+          if (!current()) return;
+          if (!_foreground) {
             slot.timeout?.cancel();
             slot.loading = false;
-            slot.failures = 0;
-            slot.ad = ad;
-            slot.loadedAt = nowUtc();
-            _event('loaded', format);
-            if (_foreground) _scheduleExpiry(format);
-          }, () => failed('sdk_load_failed'))
-          .catchError((Object _) => failed('load_exception'));
-    } catch (_) {
-      failed('load_exception');
-    }
+            return;
+          }
+        }
+        final network = usePreferred ? preferredNetwork! : backend;
+        AdDiagnostics.record('$source ${format.name}: request');
+        await network.load(format, (ad) {
+          // A duplicate success must not dispose the same accepted object
+          // after it has moved out of the cache into a native fullscreen.
+          // Compare native ads, not wrappers: the Google adapter wraps
+          // every callback in a fresh object.
+          if (identical(acceptedAd?.identity, ad.identity)) return;
+          if (!current()) {
+            _discard(ad);
+            return;
+          }
+          acceptedAd = ad;
+          slot.timeout?.cancel();
+          slot.loading = false;
+          slot.failures = 0;
+          slot.tryFallback = false;
+          slot.ad = ad;
+          slot.loadedAt = nowUtc();
+          AdDiagnostics.record('$source ${format.name}: loaded');
+          _event('loaded', format);
+          if (_foreground) _scheduleExpiry(format);
+        }, () => failed('sdk_load_failed'));
+      }).catchError((Object _) => failed('load_exception')),
+    );
   }
 
   void _scheduleExpiry(AdFormat format) {
@@ -589,6 +687,9 @@ class ManagedAdService implements AdService {
           _commonSkip(AdFormat.interstitial) ??
           policy.skipReason(nowLocal(), nowUtc());
       if (reason != null) {
+        AdDiagnostics.record(
+          'Interstitial ${placement.name}: skipped ($reason)',
+        );
         _event(
           'skipped',
           AdFormat.interstitial,
@@ -611,6 +712,7 @@ class ManagedAdService implements AdService {
   }) async {
     final reason = _commonSkip(AdFormat.rewarded);
     if (reason != null) {
+      AdDiagnostics.record('Rewarded: skipped ($reason)');
       _event(
         'skipped',
         AdFormat.rewarded,
@@ -734,6 +836,7 @@ class ManagedAdService implements AdService {
     slot.retry?.cancel();
     slot.expiry?.cancel();
     slot.retry = null;
+    slot.tryFallback = false;
     if (slot.ad != null) _discard(slot.ad!);
     slot.ad = null;
     slot.loadedAt = null;

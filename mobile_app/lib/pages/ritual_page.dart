@@ -750,81 +750,15 @@ class _RitualPageState extends State<RitualPage>
     if (message == null) return const SizedBox.shrink();
     final isSuccess = message.startsWith('✨');
     final isExhausted = _isQuotaExhausted && !isSuccess;
-    final accentColor = isSuccess
-        ? CompassColors.gold
-        : isExhausted
-        ? const Color(0xFFE27C7C)
-        : CompassColors.gold;
-
-    return Positioned(
-      left: 0,
-      right: 0,
+    return CelestialFloatingNotice(
+      message: message,
+      opacity: _noticeFade,
+      position: _noticeSlide,
       top: compact ? 44 : 50,
-      child: IgnorePointer(
-        child: FadeTransition(
-          opacity: _noticeFade,
-          child: SlideTransition(
-            position: _noticeSlide,
-            child: Semantics(
-              container: true,
-              liveRegion: true,
-              label: message,
-              excludeSemantics: true,
-              child: Container(
-                key: const Key('ritual_locked_notice'),
-                margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: CompassColors.raised,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isExhausted
-                        ? const Color(0xFFE27C7C).withValues(alpha: 0.45)
-                        : CompassColors.line,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 18,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: isSuccess
-                          ? Icon(
-                              Icons.auto_awesome,
-                              size: 18,
-                              color: accentColor,
-                            )
-                          : AstralHourglassIcon(
-                              key: const Key('ritual_notice_hourglass_icon'),
-                              size: 18,
-                              color: accentColor,
-                            ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        message,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: CompassColors.text, height: 1.35),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      noticeKey: const Key('ritual_locked_notice'),
+      iconKey: const Key('ritual_notice_hourglass_icon'),
+      isSuccess: isSuccess,
+      isWarning: isExhausted,
     );
   }
 

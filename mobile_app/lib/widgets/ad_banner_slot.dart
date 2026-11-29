@@ -89,28 +89,47 @@ class _AdBannerSlotState extends State<AdBannerSlot> {
         return ListenableBuilder(
           listenable: controller,
           builder: (context, _) {
-            final ad = active && controller.width == width
-                ? controller.visibleAd
-                : null;
-            // Reserve a small blank slot while unavailable, not fake ad copy.
-            // The exact SDK size is established before displaying a creative;
-            // loading, failure and automatic creative refresh don't resize it.
+            final mountedAd = controller.mountedAd;
+            final isCurrentSize = controller.width == width;
+            final hasLoadedSlot = controller.isLoaded && isCurrentSize;
+            final showMounted =
+                mountedAd != null &&
+                hasLoadedSlot &&
+                active &&
+                controller.showMountedAd;
+            final ad =
+                mountedAd ??
+                (active && isCurrentSize ? controller.visibleAd : null);
+            // Collapse to 0dp whenever no banner is loaded (before consent,
+            // refusal, initial load, or no-fill) so screens never show an
+            // empty dark gap. Keep LevelPlay's platform view mounted offstage
+            // with its real non-zero size while loading so AndroidView creates
+            // the native view and triggers loadAd().
+            if (!hasLoadedSlot && mountedAd == null) {
+              return const SizedBox.shrink();
+            }
             final height = controller.size?.height.toDouble() ?? 50;
-            return SizedBox(
-              key: const Key('banner_layout_slot'),
-              height: height + 8,
-              width: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: ad == null
-                      ? null
-                      : SizedBox(
-                          width: ad.size.width.toDouble(),
-                          height: ad.size.height.toDouble(),
-                          child: ad.buildView(),
-                        ),
+            return Offstage(
+              offstage: !hasLoadedSlot,
+              child: SizedBox(
+                key: const Key('banner_layout_slot'),
+                height: height + 8,
+                width: double.infinity,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: ad == null
+                        ? null
+                        : Offstage(
+                            offstage: mountedAd != null && !showMounted,
+                            child: SizedBox(
+                              width: ad.size.width.toDouble(),
+                              height: ad.size.height.toDouble(),
+                              child: ad.buildView(),
+                            ),
+                          ),
+                  ),
                 ),
               ),
             );

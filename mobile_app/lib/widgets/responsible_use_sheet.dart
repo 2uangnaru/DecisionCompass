@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
 import '../analytics/analytics_service.dart';
+import '../services/ad_diagnostics.dart';
 import '../services/ad_service.dart';
 import 'analytics_consent_tile.dart';
 import '../localized_presentation.dart';
@@ -128,6 +129,36 @@ class _ResponsibleUseSheetState extends State<ResponsibleUseSheet>
     _cueBounceController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _showAdDiagnostics() {
+    final vietnamese = Localizations.localeOf(context).languageCode == 'vi';
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(vietnamese ? 'Chẩn đoán quảng cáo' : 'Ad diagnostics'),
+        content: SizedBox(
+          width: 420,
+          child: ValueListenableBuilder<List<String>>(
+            valueListenable: AdDiagnostics.entries,
+            builder: (context, entries, _) => SingleChildScrollView(
+              child: SelectableText(entries.join('\n')),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(
+                ClipboardData(text: AdDiagnostics.entries.value.join('\n')),
+              );
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+            },
+            child: Text(vietnamese ? 'Sao chép log' : 'Copy log'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// True when there is nothing left to read below the fold.
@@ -494,6 +525,19 @@ class _ResponsibleUseSheetState extends State<ResponsibleUseSheet>
                                   onPressed: _openPrivacyPolicy,
                                   icon: const Icon(Icons.policy_outlined),
                                   label: Text(l10n.privacyPolicy),
+                                ),
+                              if (AdDiagnostics.enabled &&
+                                  !widget.isFirstTimeAcknowledgement)
+                                TextButton.icon(
+                                  onPressed: _showAdDiagnostics,
+                                  icon: const Icon(Icons.bug_report_outlined),
+                                  label: Text(
+                                    Localizations.localeOf(context)
+                                                .languageCode ==
+                                            'vi'
+                                        ? 'Chẩn đoán quảng cáo'
+                                        : 'Ad diagnostics',
+                                  ),
                                 ),
                             ],
                           ),

@@ -58,6 +58,76 @@ class _HomePageState extends State<HomePage>
   DecisionMode _mode = DecisionMode.yesNo;
   bool _rewardBusy = false;
 
+  /// Top floating notice matching RitualPage so repeated taps never queue
+  /// SnackBars and never cover the bottom [AdBannerSlot].
+  String? _notice;
+  Timer? _noticeTimer;
+  bool _noticeHolding = false;
+  static const Duration _noticeDuration = Duration(milliseconds: 3000);
+
+  late final AnimationController _noticeAnimation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+    reverseDuration: const Duration(milliseconds: 300),
+  );
+
+  late final Animation<double> _noticeFade = CurvedAnimation(
+    parent: _noticeAnimation,
+    curve: Curves.easeOut,
+    reverseCurve: Curves.easeIn,
+  );
+
+  late final Animation<Offset> _noticeSlide =
+      Tween<Offset>(begin: const Offset(-0.18, 0), end: Offset.zero).animate(
+        CurvedAnimation(
+          parent: _noticeAnimation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: const Threshold(0),
+        ),
+      );
+
+  void _showNotice(String message) {
+    if (_noticeHolding && _notice == message) return;
+    _noticeTimer?.cancel();
+    setState(() {
+      _notice = message;
+      _noticeHolding = true;
+    });
+    if (MediaQuery.of(context).disableAnimations) {
+      _noticeAnimation.value = 1;
+    } else {
+      _noticeAnimation.forward(from: 0);
+    }
+    _noticeTimer = Timer(_noticeDuration, _hideNotice);
+  }
+
+  void _hideNotice() {
+    if (!mounted || _notice == null) return;
+    _noticeHolding = false;
+    if (MediaQuery.of(context).disableAnimations) {
+      _noticeAnimation.value = 0;
+      setState(() => _notice = null);
+      return;
+    }
+    _noticeAnimation.reverse().then((_) {
+      if (mounted && _noticeAnimation.value == 0) {
+        setState(() => _notice = null);
+      }
+    });
+  }
+
+  Widget _noticeOverlay() {
+    final message = _notice;
+    if (message == null) return const SizedBox.shrink();
+    return CelestialFloatingNotice(
+      message: message,
+      opacity: _noticeFade,
+      position: _noticeSlide,
+      noticeKey: const Key('home_ad_notice'),
+      iconKey: const Key('home_notice_hourglass_icon'),
+    );
+  }
+
   Future<void> _rewardOption(String placement, VoidCallback unlock) async {
     if (_rewardBusy) return;
     _rewardBusy = true;
@@ -71,8 +141,7 @@ class _HomePageState extends State<HomePage>
       if (!mounted) return;
       final notice = rewardOutcomeNotice(AppLocalizations.of(context), outcome);
       if (notice != null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(notice)));
+        _showNotice(notice);
       }
     } finally {
       _rewardBusy = false;
@@ -407,6 +476,8 @@ class _HomePageState extends State<HomePage>
     _dayChangeTimer?.cancel();
     _freeEnergyTimer?.cancel();
     _cooldownTickTimer?.cancel();
+    _noticeTimer?.cancel();
+    _noticeAnimation.dispose();
     for (final notifier in _categoryTriggers.values) {
       notifier.dispose();
     }
@@ -506,80 +577,86 @@ class _HomePageState extends State<HomePage>
       child: Column(
         children: [
           Expanded(
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (notification) {
-                if (_isSettingsOpen) {
-                  if (notification is ScrollStartNotification ||
-                      notification is ScrollUpdateNotification) {
-                    setState(() => _isSettingsOpen = false);
-                  }
-                }
-                return false;
-              },
-              child: Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerDown: (event) {
-                  if (_isSettingsOpen) {
-                    final renderBox =
-                        _settingsCapsuleKey.currentContext?.findRenderObject()
-                            as RenderBox?;
-                    if (renderBox != null && renderBox.hasSize) {
-                      final capsuleBox =
-                          renderBox.localToGlobal(Offset.zero) & renderBox.size;
-                      if (!capsuleBox.contains(event.position)) {
+            child: Stack(
+              children: [
+                NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (_isSettingsOpen) {
+                      if (notification is ScrollStartNotification ||
+                          notification is ScrollUpdateNotification) {
                         setState(() => _isSettingsOpen = false);
                       }
-                    } else {
-                      setState(() => _isSettingsOpen = false);
                     }
-                  }
-                },
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _header(l10n),
-                      const SizedBox(height: 24),
-                      _dailySignals(l10n),
-                      const SizedBox(height: 28),
-                      _positioning(l10n),
-                      const SizedBox(height: 22),
-                      // No heading here: the positioning copy above already asks for
-                      // this, and a second one made the screen read as a wall of
-                      // headings.
-                      _modeGrid(l10n),
-                      const SizedBox(height: 28),
-                      Text(
-                        l10n.areaQuestion,
-                        style: Theme.of(context).textTheme.headlineMedium,
+                    return false;
+                  },
+                  child: Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerDown: (event) {
+                      if (_isSettingsOpen) {
+                        final renderBox =
+                            _settingsCapsuleKey.currentContext
+                                ?.findRenderObject() as RenderBox?;
+                        if (renderBox != null && renderBox.hasSize) {
+                          final capsuleBox =
+                              renderBox.localToGlobal(Offset.zero) &
+                              renderBox.size;
+                          if (!capsuleBox.contains(event.position)) {
+                            setState(() => _isSettingsOpen = false);
+                          }
+                        } else {
+                          setState(() => _isSettingsOpen = false);
+                        }
+                      }
+                    },
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _header(l10n),
+                          const SizedBox(height: 24),
+                          _dailySignals(l10n),
+                          const SizedBox(height: 28),
+                          _positioning(l10n),
+                          const SizedBox(height: 22),
+                          // No heading here: the positioning copy above already asks for
+                          // this, and a second one made the screen read as a wall of
+                          // headings.
+                          _modeGrid(l10n),
+                          const SizedBox(height: 28),
+                          Text(
+                            l10n.areaQuestion,
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          const SizedBox(height: 14),
+                          _categorySelector(l10n),
+                          const SizedBox(height: 28),
+                          FilledButton.icon(
+                            key: const Key('find_direction'),
+                            onPressed: _beginReading,
+                            icon: const Icon(Icons.auto_awesome_rounded),
+                            label: Text(l10n.findDirection),
+                          ),
+                          const SizedBox(height: 12),
+                          Center(
+                            child: Text(
+                              '${categoryLabel(l10n, _category)}  •  '
+                              '${modeLabel(l10n, _mode)}',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: CompassColors.muted,
+                                    letterSpacing: trackingFor(context, 0.8),
+                                  ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 14),
-                      _categorySelector(l10n),
-                      const SizedBox(height: 28),
-                      FilledButton.icon(
-                        key: const Key('find_direction'),
-                        onPressed: _beginReading,
-                        icon: const Icon(Icons.auto_awesome_rounded),
-                        label: Text(l10n.findDirection),
-                      ),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: Text(
-                          '${categoryLabel(l10n, _category)}  •  '
-                          '${modeLabel(l10n, _mode)}',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: CompassColors.muted,
-                                letterSpacing: trackingFor(context, 0.8),
-                              ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+                _noticeOverlay(),
+              ],
             ),
           ),
           // Plus is ad-free: no banner and no reserved blank slot.

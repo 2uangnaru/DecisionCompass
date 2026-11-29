@@ -55,7 +55,7 @@ void main() {
   );
 
   slotTest(
-    'no placeholder or native ad before permission; geometry stable at load',
+    'collapsed at 0dp before load and on no-fill; geometry stable across refreshes',
     (tester) async {
       useScreen(tester);
       await tester.pumpWidget(MaterialApp(home: slot()));
@@ -63,19 +63,40 @@ void main() {
       expect(backend.banners, isEmpty);
       expect(find.textContaining('Astra Store'), findsNothing);
       expect(native, findsNothing);
+      expect(find.byKey(const Key('banner_layout_slot')), findsNothing);
+      expect(tester.getSize(find.byType(AdBannerSlot)).height, 0);
+
       await ads.initialize();
       await tester.pump();
-      final before = tester.getRect(
-        find.byKey(const Key('banner_layout_slot')),
-      );
-      backend.banners.single.callbacks.loaded();
+      // Still 0dp while loading the initial banner (no blank gap).
+      expect(find.byKey(const Key('banner_layout_slot')), findsNothing);
+      expect(tester.getSize(find.byType(AdBannerSlot)).height, 0);
+
+      // No-fill / failure keeps the slot at 0dp.
+      backend.banners.single.callbacks.failed();
+      await tester.pump();
+      expect(find.byKey(const Key('banner_layout_slot')), findsNothing);
+      expect(tester.getSize(find.byType(AdBannerSlot)).height, 0);
+
+      // Retry succeeds -> expands to real banner height + 8dp separation.
+      await tester.pump(const Duration(seconds: 2));
+      backend.banners.last.callbacks.loaded();
       await tester.pump();
       expect(native, findsOneWidget);
+      final loadedRect = tester.getRect(
+        find.byKey(const Key('banner_layout_slot')),
+      );
+      expect(loadedRect.height, 58);
+      expect(tester.getSize(native), const Size(360, 50));
+
+      // Subsequent SDK refresh failure/success never bounces the slot height.
+      backend.banners.last.callbacks.failed();
+      await tester.pump();
       expect(
         tester.getRect(find.byKey(const Key('banner_layout_slot'))),
-        before,
+        loadedRect,
       );
-      expect(tester.getSize(native), const Size(360, 50));
+      expect(native, findsOneWidget);
     },
   );
 
@@ -108,6 +129,72 @@ void main() {
       expect(backend.banners, hasLength(1));
     },
   );
+
+  slotTest('a platform view mounts offstage before load at 0dp, shows on load', (
+    tester,
+  ) async {
+    backend.mountBeforeLoad = true;
+    await ads.initialize();
+    await tester.pumpWidget(MaterialApp(home: slot()));
+    await tester.pump();
+    final ad = backend.banners.single as FakeMountedBannerHandle;
+    final nativeKey = find.byKey(const Key('fake_native_banner_0'));
+    final nativeOffstage = find.byKey(
+      const Key('fake_native_banner_0'),
+      skipOffstage: false,
+    );
+    // Mounted offstage with non-zero size so AndroidView creates and loads,
+    // while taking 0dp in the visible layout until onAdLoaded fires.
+    expect(nativeKey, findsNothing);
+    expect(nativeOffstage, findsOneWidget);
+    expect(tester.getSize(find.byType(AdBannerSlot)).height, 0);
+    expect(ad.loads, 1);
+    expect(ad.visible, true);
+
+    ads.setForeground(false);
+    await tester.pump();
+    expect(nativeOffstage, findsOneWidget);
+    expect(ad.visible, false);
+    ads.setForeground(true);
+    await tester.pump();
+    expect(ad.visible, true);
+    expect(ad.loads, 1);
+
+    ad.callbacks.loaded();
+    await tester.pump();
+    expect(nativeKey, findsOneWidget);
+    expect(tester.getSize(find.byType(AdBannerSlot)).height, 58);
+
+    // Background hides the native view offstage without destroying/reloading.
+    ads.setForeground(false);
+    await tester.pump();
+    expect(nativeKey, findsNothing);
+    expect(nativeOffstage, findsOneWidget);
+    expect(ad.visible, false);
+    ads.setForeground(true);
+    await tester.pump();
+    expect(nativeKey, findsOneWidget);
+    expect(ad.loads, 1);
+  });
+
+  slotTest('mounted platform view failure collapses back to 0dp and disposes', (
+    tester,
+  ) async {
+    backend.mountBeforeLoad = true;
+    await ads.initialize();
+    await tester.pumpWidget(MaterialApp(home: slot()));
+    await tester.pump();
+    final ad = backend.banners.single as FakeMountedBannerHandle;
+    expect(tester.getSize(find.byType(AdBannerSlot)).height, 0);
+    ad.callbacks.failed();
+    await tester.pump();
+    expect(ad.disposals, 1);
+    expect(
+      find.byKey(const Key('fake_native_banner_0'), skipOffstage: false),
+      findsNothing,
+    );
+    expect(tester.getSize(find.byType(AdBannerSlot)).height, 0);
+  });
 
   slotTest(
     'modal sheet hides banner even though underlying content remains visible',
@@ -303,9 +390,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump();
       expect(backend.banners, hasLength(1), reason: 'Home after the reading');
-      expect(frame, findsOneWidget);
+      expect(frame, findsNothing, reason: 'no blank frame before load');
       backend.banners.single.callbacks.loaded();
       await tester.pump();
+      expect(frame, findsOneWidget);
       expect(native, findsOneWidget);
     },
   );
