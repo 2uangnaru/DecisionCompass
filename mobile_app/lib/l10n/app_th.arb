@@ -388,5 +388,14 @@
   "compassPillarVedic": "นักษัตรเวท",
   "compassPillarLifePath": "เลขนำชีวิต",
   "compassPillarElement": "ธาตุประจำตัว",
-  "compassPillarAnimal": "ปีนักษัตร"
+  "compassPillarAnimal": "ปีนักษัตร",
+  "periodWeek": "สัปดาห์",
+  "periodMonth": "เดือน",
+  "periodQuarter": "ไตรมาส",
+  "periodYear": "ปี",
+  "periodLongTermLabel": "ระยะยาว",
+  "luckyTimesWeek": "วันที่โดดเด่นที่สุดในสัปดาห์นี้",
+  "luckyTimesMonth": "ช่วงเวลาที่โดดเด่นที่สุดในเดือนนี้",
+  "luckyTimesQuarter": "ช่วงเด่นที่สุดในไตรมาสนี้",
+  "luckyTimesYear": "เดือนที่โดดเด่นที่สุดในปีนี้"
 }

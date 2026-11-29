@@ -10,6 +10,10 @@ import '../localized_presentation.dart';
 import '../theme.dart';
 import 'celestial_ui.dart';
 
+/// Context that opened the paywall bottom sheet, so the headline and decoy
+/// highlights match what the user just tapped.
+enum PaywallTrigger { general, week, month, quarter, year, ads, cooldown }
+
 /// Snapshot of the reader's daily Free reading turns (3/day, 3h cooldown)
 /// paired with the +3 AstraCue Plus instant turns preview.
 ///
@@ -25,10 +29,12 @@ class ReadingEnergySnapshot {
     this.bonusTurns = 0,
     this.dailyMax = freeDailyMax,
     this.isPlusActive = false,
+    AccessTier? accessTier,
     this.plusRemainingTurns = 6,
     this.auspiciousHourWindow,
     this.auspiciousHourNote,
-  });
+  }) : accessTier =
+           accessTier ?? (isPlusActive ? AccessTier.plus : AccessTier.free);
 
   static const int freeDailyMax = 3;
   static const int plusBonusMax = 3;
@@ -52,10 +58,18 @@ class ReadingEnergySnapshot {
   /// Extra bonus turns earned via rewarded ads.
   final int bonusTurns;
 
-  /// Today's real daily limit from the quota: 3, or 6 with verified Plus.
+  /// Today's real daily limit from the quota: 3 (Free/Lite), or 6 (Plus).
   final int dailyMax;
-  /// Whether the reader has unlocked AstraCue Plus (VIP Pass) lifetime or active entitlement.
+
+  /// Whether the reader has unlocked AstraCue Plus (VIP Pass).
   final bool isPlusActive;
+
+  /// Resolved tier (`free`, `lite`, or `plus`).
+  final AccessTier accessTier;
+
+  bool get isLiteActive => accessTier == AccessTier.lite;
+  bool get isAdFree => accessTier != AccessTier.free;
+  bool get canSkipCooldown => accessTier != AccessTier.free;
 
   /// Remaining VIP reading turns for today (`0..6`). Defaults to 6 when active.
   final int plusRemainingTurns;
@@ -69,9 +83,11 @@ class ReadingEnergySnapshot {
 
   /// Whether the reader is currently in the 3-hour cooldown between Free turns.
   bool get isCoolingDown =>
-      remainingFreeTurns > 0 && cooldownRemaining > Duration.zero;
+      !canSkipCooldown &&
+      remainingFreeTurns > 0 &&
+      cooldownRemaining > Duration.zero;
 
-  /// Whether all 3 daily Free turns have been used today.
+  /// Whether all daily turns have been used today.
   bool get isDailyFreeExhausted => remainingFreeTurns <= 0;
 
   /// The 1-indexed turn number the reader is about to use on `RitualPage`
@@ -84,6 +100,7 @@ class ReadingEnergySnapshot {
     cooldownRemaining: Duration.zero,
     timeUntilMidnight: Duration(hours: 6),
     isPlusActive: false,
+    accessTier: AccessTier.free,
     plusRemainingTurns: plusDailyMax,
   );
 
@@ -95,11 +112,19 @@ class ReadingEnergySnapshot {
     bool? isCooldownOverride,
     bool? isQuotaExhaustedOverride,
     bool? isPlusActiveOverride,
+    AccessTier? accessTierOverride,
     int? plusRemainingTurnsOverride,
     String? auspiciousHourWindowOverride,
     String? auspiciousHourNoteOverride,
   }) {
     final maxFree = quota.maxDailyFreeReadings;
+    final resolvedTier =
+        accessTierOverride ??
+        ((isPlusActiveOverride ?? (maxFree > freeDailyMax))
+            ? AccessTier.plus
+            : AccessTier.free);
+    final isPlus = resolvedTier == AccessTier.plus;
+    final skipsCooldown = resolvedTier != AccessTier.free;
     final exhausted =
         isQuotaExhaustedOverride ??
         (quota.bonusReadings == 0 &&
@@ -107,8 +132,9 @@ class ReadingEnergySnapshot {
     var used = exhausted
         ? maxFree
         : quota.dailyFreeReadingsUsed(nowLocal).clamp(0, maxFree);
-    final inCooldown =
-        isCooldownOverride ?? (!exhausted && quota.isCooldown(nowLocal));
+    final inCooldown = skipsCooldown
+        ? false
+        : (isCooldownOverride ?? (!exhausted && quota.isCooldown(nowLocal)));
     if (inCooldown && used == 0) {
       used = 1;
     }
@@ -130,9 +156,6 @@ class ReadingEnergySnapshot {
       cooldownRem = rawCooldown > Duration.zero ? rawCooldown : freeCooldown;
     }
 
-    final isPlus =
-        isPlusActiveOverride ?? (quota.maxDailyFreeReadings > freeDailyMax);
-
     return ReadingEnergySnapshot(
       usedFreeTurns: used,
       remainingFreeTurns: remaining,
@@ -141,6 +164,7 @@ class ReadingEnergySnapshot {
       bonusTurns: quota.bonusReadings,
       dailyMax: maxFree,
       isPlusActive: isPlus,
+      accessTier: resolvedTier,
       // The real Plus quota, so every screen shows the same 0..6 orbs.
       plusRemainingTurns:
           plusRemainingTurnsOverride ??
@@ -222,10 +246,12 @@ class AstraCuePlusHeaderBadge extends StatefulWidget {
     super.key,
     required this.onTap,
     this.isVip = false,
+    this.accessTier,
   });
 
   final VoidCallback onTap;
   final bool isVip;
+  final AccessTier? accessTier;
 
   @override
   State<AstraCuePlusHeaderBadge> createState() =>
@@ -270,9 +296,19 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
     final copy = _PlusLocalizedCopy.of(
       Localizations.localeOf(context).languageCode,
     );
-    final badgeLabel = widget.isVip ? copy.vipHeaderBadge : 'PLUS';
-    final semanticsLabel =
-        widget.isVip ? copy.vipSemanticsLabel : copy.headerSemanticsLabel;
+    final effectiveTier =
+        widget.accessTier ??
+        (widget.isVip ? AccessTier.plus : AccessTier.free);
+    final isVip = effectiveTier == AccessTier.plus;
+    final isLite = effectiveTier == AccessTier.lite;
+    final badgeLabel = isVip
+        ? copy.vipHeaderBadge
+        : isLite
+        ? 'LITE ↑'
+        : 'PLUS';
+    final semanticsLabel = isVip
+        ? copy.vipSemanticsLabel
+        : copy.headerSemanticsLabel;
 
     return Semantics(
       button: true,
@@ -354,9 +390,9 @@ class _AstraCuePlusHeaderBadgeState extends State<AstraCuePlusHeaderBadge>
                                   child: Transform.rotate(
                                     angle: 0.22 * math.sin(angle),
                                     child: Text(
-                                      widget.isVip ? '👑' : '✦',
+                                      isVip ? '👑' : '✦',
                                       style: TextStyle(
-                                        fontSize: widget.isVip ? 11.0 : 11.5,
+                                        fontSize: isVip ? 11.0 : 11.5,
                                         height: 1.0,
                                         color: const Color(0xFFFFE8A3),
                                         shadows: [
@@ -963,17 +999,26 @@ class HomeEmbeddedEnergyTray extends StatelessWidget {
         countdownText,
       );
       statusColor = const Color(0xFFF5D98E);
+    } else if (snapshot.isLiteActive) {
+      countdownText = null;
+      statusLine = copy.liteReadyStatus(freeRemainingText, freeMaxText);
+      statusColor = CompassColors.blueLight;
     } else {
       countdownText = null;
       statusLine = copy.t3ReadyStatus(freeRemainingText, freeMaxText);
       statusColor = CompassColors.blueLight;
     }
 
+    final leftLabel = snapshot.isLiteActive ? '✦ LITE' : copy.t3CurrentLabel;
+    final rightActionLabel = snapshot.isLiteActive
+        ? copy.t3LiteUpgradeLabel
+        : copy.t3PlusActionLabel;
+
     return Semantics(
       button: showPlusUpsell,
       label: showPlusUpsell
-          ? '${copy.t3CurrentLabel}: $statusLine. ${copy.t3PlusActionLabel}'
-          : '${copy.t3CurrentLabel}: $statusLine',
+          ? '$leftLabel: $statusLine. $rightActionLabel'
+          : '$leftLabel: $statusLine',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1000,7 +1045,7 @@ class HomeEmbeddedEnergyTray extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // LEFT CELL: Current Free Energy (aligned with Lucky Colors tile)
+                  // LEFT CELL: Current Free / Lite Energy
                   Expanded(
                     child: Material(
                       color: Colors.transparent,
@@ -1013,10 +1058,16 @@ class HomeEmbeddedEnergyTray extends StatelessWidget {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.045),
+                            color: snapshot.isLiteActive
+                                ? const Color(0xFF102038)
+                                : Colors.white.withValues(alpha: 0.045),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: CompassColors.line.withValues(alpha: 0.75),
+                              color: snapshot.isLiteActive
+                                  ? CompassColors.blueLight.withValues(
+                                      alpha: 0.55,
+                                    )
+                                  : CompassColors.line.withValues(alpha: 0.75),
                             ),
                           ),
                           child: Column(
@@ -1032,13 +1083,18 @@ class HomeEmbeddedEnergyTray extends StatelessWidget {
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
                                       child: Text(
-                                        copy.t3CurrentLabel,
+                                        leftLabel,
                                         maxLines: 1,
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall
                                             ?.copyWith(
-                                              color: CompassColors.secondary,
+                                              color: snapshot.isLiteActive
+                                                  ? CompassColors.blueLight
+                                                  : CompassColors.secondary,
+                                              fontWeight: snapshot.isLiteActive
+                                                  ? FontWeight.w800
+                                                  : null,
                                               fontSize: 11,
                                             ),
                                       ),
@@ -1071,7 +1127,7 @@ class HomeEmbeddedEnergyTray extends StatelessWidget {
                     // RIGHT CELL: AstraCue Plus Upgrade with Option 1 (100% H3+H1 animation)
                     Expanded(
                       child: _AnimatedPlusGemBox(
-                        actionLabel: copy.t3PlusActionLabel,
+                        actionLabel: rightActionLabel,
                         onTap: onTapPlus,
                         singleRow: false,
                       ),
@@ -1117,6 +1173,9 @@ class AnalysisEnergyPlusCard extends StatelessWidget {
 
     // On RitualPage (màn phân tích), omit the remaining-turns box and show only
     // the animated H3+H1 golden Plus bar (or hide completely when Plus is off).
+    final plusActionLabel = snapshot.isLiteActive
+        ? copy.t3LiteUpgradeLabel
+        : copy.t3PlusActionLabel;
     if (!isPostReadingResult) {
       if (!showPlusUpsell) {
         return const SizedBox.shrink();
@@ -1125,7 +1184,7 @@ class AnalysisEnergyPlusCard extends StatelessWidget {
         button: true,
         label: copy.headerSemanticsLabel,
         child: _AnimatedPlusGemBox(
-          actionLabel: copy.t3PlusActionLabel,
+          actionLabel: plusActionLabel,
           onTap: onTapPlus,
           singleRow: true,
         ),
@@ -1166,17 +1225,23 @@ class AnalysisEnergyPlusCard extends StatelessWidget {
         countdownText,
       );
       statusColor = const Color(0xFFF5D98E);
+    } else if (snapshot.isLiteActive) {
+      countdownText = null;
+      statusLine = copy.liteReadyStatus(freeRemainingText, freeMaxText);
+      statusColor = CompassColors.blueLight;
     } else {
       countdownText = null;
       statusLine = copy.t3ReadyStatus(freeRemainingText, freeMaxText);
       statusColor = CompassColors.blueLight;
     }
 
+    final leftLabel = snapshot.isLiteActive ? '✦ LITE' : copy.t3CurrentLabel;
+
     return Semantics(
       button: showPlusUpsell,
       label: showPlusUpsell
-          ? '${copy.t3CurrentLabel}: $statusLine. ${copy.t3PlusActionLabel}'
-          : '${copy.t3CurrentLabel}: $statusLine',
+          ? '$leftLabel: $statusLine. $plusActionLabel'
+          : '$leftLabel: $statusLine',
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1193,10 +1258,14 @@ class AnalysisEnergyPlusCard extends StatelessWidget {
                       vertical: 8.5,
                     ),
                     decoration: BoxDecoration(
-                      color: CompassColors.raised.withValues(alpha: 0.9),
+                      color: snapshot.isLiteActive
+                          ? const Color(0xFF102038)
+                          : CompassColors.raised.withValues(alpha: 0.9),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: CompassColors.line.withValues(alpha: 0.85),
+                        color: snapshot.isLiteActive
+                            ? CompassColors.blueLight.withValues(alpha: 0.55)
+                            : CompassColors.line.withValues(alpha: 0.85),
                       ),
                     ),
                     child: Column(
@@ -1211,11 +1280,16 @@ class AnalysisEnergyPlusCard extends StatelessWidget {
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  copy.t3CurrentLabel,
+                                  leftLabel,
                                   maxLines: 1,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
-                                        color: CompassColors.secondary,
+                                        color: snapshot.isLiteActive
+                                            ? CompassColors.blueLight
+                                            : CompassColors.secondary,
+                                        fontWeight: snapshot.isLiteActive
+                                            ? FontWeight.w800
+                                            : null,
                                         fontSize: 11,
                                       ),
                                 ),
@@ -1246,7 +1320,7 @@ class AnalysisEnergyPlusCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: _AnimatedPlusGemBox(
-                  actionLabel: copy.t3PlusActionLabel,
+                  actionLabel: plusActionLabel,
                   onTap: onTapPlus,
                   singleRow: false,
                 ),
@@ -2182,13 +2256,15 @@ class _VipPerkTile extends StatelessWidget {
   }
 }
 
-/// Opens the compact `P1` 4-row checklist modal bottom sheet for AstraCue Plus.
+/// Opens the 2-tier decoy comparison bottom sheet for AstraCue Lite & Plus
+/// (or the Upgrade-to-Plus sheet when the reader already owns Lite).
 Future<void> showAstraCuePlusSheet(
   BuildContext context, {
   required AppLocale locale,
   required ReadingEnergySnapshot snapshot,
   ReadingEnergySnapshot Function()? snapshotResolver,
   PlusEntitlementController? plus,
+  PaywallTrigger trigger = PaywallTrigger.general,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -2200,12 +2276,13 @@ Future<void> showAstraCuePlusSheet(
       snapshot: snapshot,
       snapshotResolver: snapshotResolver,
       plus: plus,
+      trigger: trigger,
     ),
   );
 }
 
-/// Compact `P1 · Checklist 4 Dòng Ngắn Gọn` Bottom Sheet for AstraCue Plus.
-/// Fits comfortably on a single screen without wordy paragraphs.
+/// 2-tier Decoy Comparison Bottom Sheet (`AstraCue Lite` vs `AstraCue Plus`),
+/// plus a dedicated Lite → Plus upgrade state when the reader owns Lite.
 class AstraCuePlusSheet extends StatefulWidget {
   const AstraCuePlusSheet({
     super.key,
@@ -2213,6 +2290,7 @@ class AstraCuePlusSheet extends StatefulWidget {
     required this.snapshot,
     this.snapshotResolver,
     this.plus,
+    this.trigger = PaywallTrigger.general,
   });
 
   final AppLocale locale;
@@ -2220,8 +2298,9 @@ class AstraCuePlusSheet extends StatefulWidget {
   final ReadingEnergySnapshot Function()? snapshotResolver;
 
   /// Billing and entitlement live outside this widget; it only binds the
-  /// existing CTA, Restore control and price text to them.
+  /// CTA, Restore control and price text to them.
   final PlusEntitlementController? plus;
+  final PaywallTrigger trigger;
 
   @override
   State<AstraCuePlusSheet> createState() => _AstraCuePlusSheetState();
@@ -2229,7 +2308,11 @@ class AstraCuePlusSheet extends StatefulWidget {
 
 class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
   late ReadingEnergySnapshot _snapshot = widget.snapshot;
+  AccessTier _selectedTier = AccessTier.plus;
   Timer? _tickTimer;
+
+  bool get _isUpgradeFromLite =>
+      widget.plus?.tier == AccessTier.lite || _snapshot.isLiteActive;
 
   @override
   void initState() {
@@ -2250,12 +2333,12 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
   }
 
   /// Pops only once the store sheet actually opened; a blocked checkout
-  /// (see [PlusEntitlementController.checkoutBlockReason]) leaves the sheet
-  /// as it is, since no blocked-state presentation is approved yet.
+  /// leaves the sheet as it is.
   Future<void> _buy() async {
     final plus = widget.plus;
     if (plus == null) return;
-    final launched = await plus.buy();
+    final target = _isUpgradeFromLite ? AccessTier.plus : _selectedTier;
+    final launched = await plus.buy(target: target);
     if (launched && mounted) Navigator.of(context).pop();
   }
 
@@ -2275,50 +2358,53 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
   @override
   Widget build(BuildContext context) {
     final copy = _PlusLocalizedCopy.forLocale(widget.locale);
-    // Store prices replace the preview text only when the store answered.
-    // No reference price is ever derived: without a store one, checkout
-    // stays blocked (unsupportedSaleClaims).
-    final product = widget.plus?.product;
-    final storePrice = product == null || product.isPreview ? null : product;
-    final localeName = intlLocaleOf(context);
-    final freeRemainingText = formatWholeNumber(
-      localeName,
-      _snapshot.remainingFreeTurns,
-    );
-    final freeMaxText = formatWholeNumber(localeName, _snapshot.dailyMax);
-    final plusMaxText = formatWholeNumber(
-      localeName,
-      ReadingEnergySnapshot.plusDailyMax,
-    );
+    final plusProduct = widget.plus?.product;
+    final liteProduct = widget.plus?.liteProduct;
+    final upgradeProduct = widget.plus?.upgradeProduct;
+    final storePlusPrice =
+        plusProduct == null || plusProduct.isPreview ? null : plusProduct;
+    final storeLitePrice =
+        liteProduct == null || liteProduct.isPreview ? null : liteProduct;
+    final storeUpgradePrice =
+        upgradeProduct == null || upgradeProduct.isPreview
+            ? null
+            : upgradeProduct;
 
-    final String liveBarText;
-    if (_snapshot.isDailyFreeExhausted) {
-      final countdown = formatEnergyCountdown(
-        context,
-        _snapshot.timeUntilMidnight,
-      );
-      liveBarText = copy.p1BarExhausted(countdown);
-    } else if (_snapshot.isCoolingDown) {
-      final countdown = formatEnergyCountdown(
-        context,
-        _snapshot.cooldownRemaining,
-      );
-      final unlockedAfterPlus = formatWholeNumber(
-        localeName,
-        _snapshot.remainingFreeTurns + ReadingEnergySnapshot.plusBonusMax,
-      );
-      liveBarText = copy.p1BarCooldown(
-        countdown,
-        unlockedAfterPlus,
-        plusMaxText,
-      );
-    } else {
-      liveBarText = copy.p1BarReady(
-        freeRemainingText,
-        freeMaxText,
-        plusMaxText,
-      );
-    }
+    final isUpgrade = _isUpgradeFromLite;
+    final plusSelected = isUpgrade || _selectedTier == AccessTier.plus;
+    final highlightQuarterYearOnlyPlus =
+        widget.trigger == PaywallTrigger.quarter ||
+        widget.trigger == PaywallTrigger.year;
+
+    final headerTitle = isUpgrade
+        ? copy.upgradeSheetTitle
+        : switch (widget.trigger) {
+            PaywallTrigger.week || PaywallTrigger.month =>
+              copy.paywallContextLongTermTitle,
+            PaywallTrigger.quarter || PaywallTrigger.year =>
+              copy.paywallContextQuarterYearTitle,
+            PaywallTrigger.ads => copy.paywallContextAdsTitle,
+            _ => 'AstraCue Plus',
+          };
+    final headerSubtitle = isUpgrade
+        ? copy.upgradeSheetSubtitle
+        : switch (widget.trigger) {
+            PaywallTrigger.week || PaywallTrigger.month =>
+              copy.paywallContextLongTermSubtitle,
+            PaywallTrigger.quarter || PaywallTrigger.year =>
+              copy.paywallContextQuarterYearSubtitle,
+            _ => copy.p1HeaderSubtitle,
+          };
+
+    final liteDisplayPrice =
+        storeLitePrice?.price ?? copy.litePriceFormatted;
+    final plusDisplayPrice = isUpgrade
+        ? (storeUpgradePrice?.price ??
+            storePlusPrice?.price ??
+            copy.salePriceFormatted)
+        : (storePlusPrice?.price ?? copy.salePriceFormatted);
+    final plusOrigPrice =
+        storePlusPrice?.referencePrice ?? copy.originalPriceFormatted;
 
     return SafeArea(
       top: false,
@@ -2350,7 +2436,7 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
             ],
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2364,14 +2450,14 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
 
-                  // Compact Header Row: Emblem + Title on left | $4.99 Lifetime badge on right
+                  // Compact Header Row
                   Row(
                     children: [
                       Container(
-                        width: 38,
-                        height: 38,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: const LinearGradient(
@@ -2393,33 +2479,36 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
                         child: const Text(
                           '✦',
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 15,
                             color: Color(0xFFFFE8A3),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 11),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'AstraCue Plus',
-                              style: TextStyle(
+                            Text(
+                              headerTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
                                 color: CompassColors.text,
-                                fontSize: 17,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
+                                letterSpacing: 0.2,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              copy.p1HeaderSubtitle,
-                              maxLines: 1,
+                              headerSubtitle,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: CompassColors.secondary,
-                                fontSize: 12,
+                                fontSize: 11.5,
+                                height: 1.25,
                               ),
                             ),
                           ],
@@ -2432,82 +2521,169 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
 
-                  // 1-Line Live Energy Comparison Bar
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF121829),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(
-                        color: CompassColors.line.withValues(alpha: 0.9),
+                  if (isUpgrade) ...[
+                    // Dedicated Lite -> Plus Upgrade Perks
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF102038),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: CompassColors.blueLight.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Text(
+                        copy.liteActiveBanner,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: CompassColors.blueLight,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        AstralEnergyOrbsRow(
-                          remainingFreeTurns: _snapshot.remainingFreeTurns,
-                          orbSize: 9.5,
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              liveBarText,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                color: Color(0xFFF7E3B5),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
+                    const SizedBox(height: 10),
+                    _P1ChecklistRow(
+                      icon: Icons.calendar_month_rounded,
+                      iconColor: const Color(0xFFF5D98E),
+                      title: copy.upgradeRow1Title,
+                      badgeText: copy.upgradeRow1Badge,
+                      badgeColor: const Color(0xFFF5D98E),
+                    ),
+                    const SizedBox(height: 6),
+                    _P1ChecklistRow(
+                      icon: Icons.bolt_rounded,
+                      iconColor: CompassColors.blueLight,
+                      title: copy.p1Row1Title,
+                      badgeText: copy.upgradeRow2Badge,
+                      badgeColor: CompassColors.blueLight,
+                    ),
+                    const SizedBox(height: 6),
+                    _P1ChecklistRow(
+                      icon: Icons.wb_sunny_rounded,
+                      iconColor: const Color(0xFFF5D98E),
+                      title: copy.p1Row2Title,
+                    ),
+                    const SizedBox(height: 14),
+                  ] else ...[
+                    // 2-Tier Side-by-Side Comparison (Decoy Lite vs Target Plus)
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // LEFT: DECOY TIER — AstraCue Lite ($1.99)
+                          Expanded(
+                            child: _TierComparisonCard(
+                              key: const Key('astracue_tier_lite_card'),
+                              selected: !plusSelected,
+                              isGold: false,
+                              tierName: 'LITE',
+                              price: liteDisplayPrice,
+                              subtitle: copy.liteCardSubtitle,
+                              bullets: [
+                                (copy.tierBulletNoAds, true, false),
+                                (copy.liteBulletTurns, true, false),
+                                (copy.liteBulletHorizons, true, false),
+                                (
+                                  copy.liteMissingQuarterYear,
+                                  false,
+                                  highlightQuarterYearOnlyPlus,
+                                ),
+                                (copy.liteMissingVipPerks, false, false),
+                              ],
+                              onTap: () =>
+                                  setState(() => _selectedTier = AccessTier.lite),
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 9),
+                          // RIGHT: TARGET TIER — AstraCue Plus ($2.99)
+                          Expanded(
+                            child: _TierComparisonCard(
+                              key: const Key('astracue_tier_plus_card'),
+                              selected: plusSelected,
+                              isGold: true,
+                              topTag: copy.plusDecoyTopBadge,
+                              tierName: '✦ PLUS',
+                              price: plusDisplayPrice,
+                              originalPrice: plusOrigPrice,
+                              subtitle: copy.plusCardSubtitle,
+                              bullets: [
+                                (copy.tierBulletNoAds, true, false),
+                                (copy.plusBulletTurns, true, false),
+                                (copy.plusBulletHorizons, true, false),
+                                (copy.plusBulletWindow, true, false),
+                                (copy.plusBulletLifetime, true, false),
+                              ],
+                              onTap: () =>
+                                  setState(() => _selectedTier = AccessTier.plus),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
+                    const SizedBox(height: 10),
 
-                  // P1: 5 Concise Single-Line Checklist Rows (only Row 1 has right badge to avoid title truncation)
-                  _P1ChecklistRow(
-                    icon: Icons.bolt_rounded,
-                    iconColor: CompassColors.blueLight,
-                    title: copy.p1Row1Title,
-                    badgeText: copy.p1Row1Badge,
-                    badgeColor: CompassColors.blueLight,
-                  ),
+                    // Decoy Nudge Strip
+                    GestureDetector(
+                      onTap: plusSelected
+                          ? null
+                          : () => setState(() => _selectedTier = AccessTier.plus),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 7.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: CompassColors.gold.withValues(
+                            alpha: plusSelected ? 0.10 : 0.14,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: CompassColors.gold.withValues(alpha: 0.40),
+                          ),
+                        ),
+                        child: Text(
+                          plusSelected
+                              ? copy.decoyNudgePlusSelected
+                              : copy.decoyNudgeLiteSelected,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFFFE8A3),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
+                  // Primary CTA Button (Gold for Plus, Sapphire for Lite)
+                  if (plusSelected)
+                    _Option3SaleCtaButton(
+                      ctaPrefix: isUpgrade
+                          ? copy.upgradePrimaryCtaPrefix
+                          : copy.sheetPrimaryCtaPrefix,
+                      originalPrice: plusOrigPrice,
+                      salePrice: plusDisplayPrice,
+                      saleBadgeLabel: copy.p1SaleOffBadge,
+                      semanticsLabel: copy.sheetPrimaryCta,
+                      onTap: _buy,
+                    )
+                  else
+                    _LiteCtaButton(
+                      label: copy.litePrimaryCta(liteDisplayPrice),
+                      onTap: _buy,
+                    ),
                   const SizedBox(height: 6),
-                  _P1ChecklistRow(
-                    icon: Icons.wb_sunny_rounded,
-                    iconColor: const Color(0xFFF5D98E),
-                    title: copy.p1Row2Title,
-                  ),
-                  const SizedBox(height: 6),
-                  _P1ChecklistRow(
-                    icon: Icons.explore_rounded,
-                    iconColor: const Color(0xFFF5D98E),
-                    title: copy.p1Row3Title,
-                  ),
-                  const SizedBox(height: 6),
-                  _P1ChecklistRow(
-                    icon: Icons.block_rounded,
-                    iconColor: CompassColors.blueLight,
-                    title: copy.p1Row4Title,
-                  ),
-                  const SizedBox(height: 6),
-                  _P1ChecklistRow(
-                    icon: Icons.all_inclusive_rounded,
-                    iconColor: CompassColors.secondary,
-                    title: copy.p1Row5Title,
-                  ),
-                  const SizedBox(height: 10),
 
                   // 1-Line Transparent Footnote
                   Text(
@@ -2515,24 +2691,11 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: CompassColors.secondary,
-                      fontSize: 11,
+                      fontSize: 10.5,
                       height: 1.3,
                     ),
                   ),
-                  const SizedBox(height: 16),
-
-                  // Option 3 Primary Gold CTA Button with localized currency & -60% OFF badge
-                  _Option3SaleCtaButton(
-                    ctaPrefix: copy.sheetPrimaryCtaPrefix,
-                    originalPrice:
-                        storePrice?.referencePrice ??
-                        copy.originalPriceFormatted,
-                    salePrice: storePrice?.price ?? copy.salePriceFormatted,
-                    saleBadgeLabel: copy.p1SaleOffBadge,
-                    semanticsLabel: copy.sheetPrimaryCta,
-                    onTap: _buy,
-                  ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
 
                   // Secondary Actions: Restore · Maybe later
                   FittedBox(
@@ -2590,6 +2753,333 @@ class _AstraCuePlusSheetState extends State<AstraCuePlusSheet> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TierComparisonCard extends StatelessWidget {
+  const _TierComparisonCard({
+    super.key,
+    required this.selected,
+    required this.isGold,
+    required this.tierName,
+    required this.price,
+    required this.subtitle,
+    required this.bullets,
+    required this.onTap,
+    this.topTag,
+    this.originalPrice,
+  });
+
+  final bool selected;
+  final bool isGold;
+  final String tierName;
+  final String price;
+  final String? originalPrice;
+  final String subtitle;
+  final String? topTag;
+
+  /// `(text, included, emphasizeMissing)`
+  final List<(String, bool, bool)> bullets;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = selected
+        ? (isGold ? const Color(0xFFFFE8A3) : CompassColors.blueLight)
+        : (isGold
+              ? CompassColors.gold.withValues(alpha: 0.40)
+              : CompassColors.line.withValues(alpha: 0.8));
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: EdgeInsets.fromLTRB(10, topTag != null ? 14 : 10, 10, 10),
+            decoration: BoxDecoration(
+              gradient: isGold
+                  ? LinearGradient(
+                      colors: selected
+                          ? const [
+                              Color(0xFF312410),
+                              Color(0xFF423015),
+                              Color(0xFF21170B),
+                            ]
+                          : const [Color(0xFF221A0E), Color(0xFF17120A)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : LinearGradient(
+                      colors: selected
+                          ? const [Color(0xFF172740), Color(0xFF101C30)]
+                          : const [Color(0xFF131B2E), Color(0xFF0E1424)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: borderColor,
+                width: selected ? 1.6 : 1.0,
+              ),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: (isGold
+                                ? CompassColors.gold
+                                : CompassColors.blueLight)
+                            .withValues(alpha: 0.22),
+                        blurRadius: 14,
+                        spreadRadius: 0.5,
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      tierName,
+                      style: TextStyle(
+                        color: isGold
+                            ? const Color(0xFFFFE8A3)
+                            : CompassColors.blueLight,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                    Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: selected
+                            ? (isGold
+                                  ? const Color(0xFFFFE8A3)
+                                  : CompassColors.blueLight)
+                            : Colors.transparent,
+                        border: Border.all(
+                          color: selected
+                              ? Colors.transparent
+                              : CompassColors.muted.withValues(alpha: 0.7),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: selected
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 11,
+                              color: Color(0xFF13100A),
+                            )
+                          : null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        price,
+                        style: TextStyle(
+                          color: isGold
+                              ? const Color(0xFFFFF4D2)
+                              : CompassColors.text,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      if (originalPrice != null) ...[
+                        const SizedBox(width: 5),
+                        Text(
+                          originalPrice!,
+                          style: TextStyle(
+                            color: CompassColors.muted.withValues(alpha: 0.75),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.lineThrough,
+                            decorationColor: const Color(0xFFD65A5A),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isGold
+                        ? const Color(0xFFE6C986)
+                        : CompassColors.muted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                for (final (text, included, emphasizeMissing) in bullets)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4.5),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          included ? '✓ ' : '✕ ',
+                          style: TextStyle(
+                            color: included
+                                ? (isGold
+                                      ? const Color(0xFFFFE8A3)
+                                      : CompassColors.teal)
+                                : (emphasizeMissing
+                                      ? const Color(0xFFE88484)
+                                      : CompassColors.muted.withValues(
+                                          alpha: 0.65,
+                                        )),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.25,
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            text,
+                            style: TextStyle(
+                              color: included
+                                  ? (isGold
+                                        ? const Color(0xFFFFF6DE)
+                                        : CompassColors.text)
+                                  : (emphasizeMissing
+                                        ? const Color(0xFFF0A6A6)
+                                        : CompassColors.muted.withValues(
+                                            alpha: 0.75,
+                                          )),
+                              fontSize: 10.5,
+                              fontWeight: included || emphasizeMissing
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              height: 1.25,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (topTag != null)
+            Positioned(
+              top: -9,
+              left: 8,
+              right: 8,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2.5,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFFE8A3), Color(0xFFD4A23E)],
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        blurRadius: 6,
+                      ),
+                    ],
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      topTag!,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: Color(0xFF1A1208),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiteCtaButton extends StatelessWidget {
+  const _LiteCtaButton({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('astracue_lite_sheet_cta'),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF3A8DDE), Color(0xFF2162AC)],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: CompassColors.blueLight.withValues(alpha: 0.75),
+                width: 1.1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: CompassColors.blue.withValues(alpha: 0.35),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.2,
+                  ),
+                ),
               ),
             ),
           ),
@@ -3198,7 +3688,7 @@ class _P1ChecklistRow extends StatelessWidget {
   }
 }
 
-/// Localized copy for AstraCue Plus across all 8 supported languages.
+/// Localized copy for AstraCue Lite & Plus across all 8 supported languages.
 class _PlusLocalizedCopy {
   const _PlusLocalizedCopy({
     required this.headerSemanticsLabel,
@@ -3206,6 +3696,8 @@ class _PlusLocalizedCopy {
     required this.t3ReadyStatus,
     required this.t3TimerStatus,
     required this.t3PlusActionLabel,
+    required this.t3LiteUpgradeLabel,
+    required this.liteReadyStatus,
     required this.p1HeaderSubtitle,
     required this.p1LifetimeTag,
     required this.p1VipPassSubtag,
@@ -3226,11 +3718,39 @@ class _PlusLocalizedCopy {
     required this.p1ShortFootnote,
     required this.originalPriceFormatted,
     required this.salePriceFormatted,
+    required this.litePriceFormatted,
     required this.sheetPrimaryCtaPrefix,
     required this.sheetPrimaryCta,
+    required this.litePrimaryCta,
     required this.sheetRestoreAction,
     required this.sheetLaterAction,
     required this.previewToastMessage,
+    required this.paywallContextLongTermTitle,
+    required this.paywallContextLongTermSubtitle,
+    required this.paywallContextQuarterYearTitle,
+    required this.paywallContextQuarterYearSubtitle,
+    required this.paywallContextAdsTitle,
+    required this.liteCardSubtitle,
+    required this.plusCardSubtitle,
+    required this.plusDecoyTopBadge,
+    required this.tierBulletNoAds,
+    required this.liteBulletTurns,
+    required this.liteBulletHorizons,
+    required this.liteMissingQuarterYear,
+    required this.liteMissingVipPerks,
+    required this.plusBulletTurns,
+    required this.plusBulletHorizons,
+    required this.plusBulletWindow,
+    required this.plusBulletLifetime,
+    required this.decoyNudgePlusSelected,
+    required this.decoyNudgeLiteSelected,
+    required this.upgradeSheetTitle,
+    required this.upgradeSheetSubtitle,
+    required this.liteActiveBanner,
+    required this.upgradeRow1Title,
+    required this.upgradeRow1Badge,
+    required this.upgradeRow2Badge,
+    required this.upgradePrimaryCtaPrefix,
     required this.vipHeaderBadge,
     required this.vipSemanticsLabel,
     required this.vipEnergyLabel,
@@ -3258,6 +3778,8 @@ class _PlusLocalizedCopy {
   final String Function(String remaining, String max, String countdown)
   t3TimerStatus;
   final String t3PlusActionLabel;
+  final String t3LiteUpgradeLabel;
+  final String Function(String remaining, String max) liteReadyStatus;
 
   final String p1HeaderSubtitle;
   final String p1LifetimeTag;
@@ -3283,11 +3805,41 @@ class _PlusLocalizedCopy {
 
   final String originalPriceFormatted;
   final String salePriceFormatted;
+  final String litePriceFormatted;
   final String sheetPrimaryCtaPrefix;
   final String sheetPrimaryCta;
+  final String Function(String price) litePrimaryCta;
   final String sheetRestoreAction;
   final String sheetLaterAction;
   final String previewToastMessage;
+
+  // 2-tier Decoy & Upgrade copy
+  final String paywallContextLongTermTitle;
+  final String paywallContextLongTermSubtitle;
+  final String paywallContextQuarterYearTitle;
+  final String paywallContextQuarterYearSubtitle;
+  final String paywallContextAdsTitle;
+  final String liteCardSubtitle;
+  final String plusCardSubtitle;
+  final String plusDecoyTopBadge;
+  final String tierBulletNoAds;
+  final String liteBulletTurns;
+  final String liteBulletHorizons;
+  final String liteMissingQuarterYear;
+  final String liteMissingVipPerks;
+  final String plusBulletTurns;
+  final String plusBulletHorizons;
+  final String plusBulletWindow;
+  final String plusBulletLifetime;
+  final String decoyNudgePlusSelected;
+  final String decoyNudgeLiteSelected;
+  final String upgradeSheetTitle;
+  final String upgradeSheetSubtitle;
+  final String liteActiveBanner;
+  final String upgradeRow1Title;
+  final String upgradeRow1Badge;
+  final String upgradeRow2Badge;
+  final String upgradePrimaryCtaPrefix;
 
   // VIP localization fields
   final String vipHeaderBadge;
@@ -3338,7 +3890,9 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => 'Còn $rem/$max lượt',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6 lượt · Tắt Ads',
-    p1HeaderSubtitle: 'Mở khóa trọn vẹn',
+    t3LiteUpgradeLabel: 'Quý · Năm · 6 lượt',
+    liteReadyStatus: (rem, max) => 'Còn $rem/$max lượt · 0s chờ',
+    p1HeaderSubtitle: 'Mở khóa trọn vẹn dài hạn & 0 Ads',
     p1LifetimeTag: 'Trọn đời',
     p1VipPassSubtag: 'VIP PASS',
     p1SaleOffBadge: '-60% OFF',
@@ -3358,14 +3912,48 @@ class _PlusLocalizedCopy {
     p1Row5Title: 'Mua 1 lần dùng mãi mãi',
     p1Row5Badge: 'Không phí tháng',
     p1ShortFootnote:
-        'Làm mới 6 lượt lúc 00:00 mỗi ngày · Không bao giờ bắt xem quảng cáo.',
-    originalPriceFormatted: '289.000 ₫',
-    salePriceFormatted: '119.000 ₫',
+        'Mua 1 lần dùng trọn đời · Không tự gia hạn · Tắt hoàn toàn quảng cáo.',
+    originalPriceFormatted: '199.000 ₫',
+    salePriceFormatted: '79.000 ₫',
+    litePriceFormatted: '49.000 ₫',
     sheetPrimaryCtaPrefix: '✦ Mở khóa AstraCue Plus',
-    sheetPrimaryCta: '✦ Mở khóa AstraCue Plus — 119.000 ₫',
+    sheetPrimaryCta: '✦ Mở khóa AstraCue Plus — 79.000 ₫',
+    litePrimaryCta: (price) => 'Mở khóa AstraCue Lite — $price',
     sheetRestoreAction: 'Khôi phục giao dịch',
     sheetLaterAction: 'Để sau',
-    previewToastMessage: 'Giao diện AstraCue Plus (119.000 ₫) đã sẵn sàng kết nối cổng thanh toán.',
+    previewToastMessage:
+        'Giao diện AstraCue Plus (79.000 ₫) đã sẵn sàng kết nối cổng thanh toán.',
+    paywallContextLongTermTitle: 'Mở khóa phân tích Dài hạn',
+    paywallContextLongTermSubtitle:
+        'Các mục dài hạn không mở bằng quảng cáo · Chọn Lite hoặc lên thẳng Plus',
+    paywallContextQuarterYearTitle: 'Dài hạn Quý & Năm · Độc quyền Plus',
+    paywallContextQuarterYearSubtitle:
+        'Soi chiếu nhịp vận trình dài hạn trọn vẹn không gián đoạn',
+    paywallContextAdsTitle: 'Trải nghiệm thuần khiết 0 Ads',
+    liteCardSubtitle: 'Mua 1 lần · Cơ bản',
+    plusCardSubtitle: 'Trọn đời · Giảm 60%',
+    plusDecoyTopBadge: '★ CHỈ THÊM 30K',
+    tierBulletNoAds: 'Tắt 100% quảng cáo',
+    liteBulletTurns: 'Xóa 3h chờ (3 lượt/ngày)',
+    liteBulletHorizons: 'Dài hạn: Tuần & Tháng',
+    liteMissingQuarterYear: 'Không có Quý & Năm',
+    liteMissingVipPerks: 'Không có 6 lượt & Giờ hoàng đạo',
+    plusBulletTurns: '6 lượt/ngày · 0s chờ',
+    plusBulletHorizons: 'Dài hạn: Tuần, Tháng, Quý, Năm',
+    plusBulletWindow: 'Giờ hoàng đạo 2 tiếng',
+    plusBulletLifetime: 'Mua 1 lần dùng trọn đời',
+    decoyNudgePlusSelected:
+        '✦ Chỉ thêm 30.000 ₫ so với Lite → Mở trọn Quý, Năm, gấp đôi lượt & Giờ hoàng đạo!',
+    decoyNudgeLiteSelected:
+        '💡 Thêm chỉ 30.000 ₫ để nhận trọn Quý, Năm & 6 lượt/ngày với Plus? Chạm để đổi →',
+    upgradeSheetTitle: 'Nâng cấp AstraCue Plus',
+    upgradeSheetSubtitle:
+        'Mở khóa toàn bộ dài hạn Quý & Năm cùng 6 lượt mỗi ngày',
+    liteActiveBanner: '✦ Đang dùng AstraCue Lite (3 lượt · 0 Ads · Tuần & Tháng)',
+    upgradeRow1Title: 'Mở khóa dài hạn Quý & Năm',
+    upgradeRow1Badge: 'Độc quyền Plus',
+    upgradeRow2Badge: 'Gấp đôi lượt',
+    upgradePrimaryCtaPrefix: '✦ Nâng cấp AstraCue Plus',
     vipHeaderBadge: 'VIP PASS',
     vipSemanticsLabel: 'AstraCue VIP Pass, đặc quyền trọn đời đã kích hoạt',
     vipEnergyLabel: 'Năng lượng VIP',
@@ -3380,8 +3968,9 @@ class _PlusLocalizedCopy {
     vipPerk1Desc: 'Gấp đôi năng lượng, không cần chờ 3 tiếng giữa các lượt',
     vipPerk2Title: 'Khung giờ hoàng đạo 2 tiếng',
     vipPerk2Desc: 'Tính toán giờ cát khí vượng nhất mỗi ngày cho lá số',
-    vipPerk3Title: 'Mở khóa toàn bộ chỉ dẫn',
-    vipPerk3Desc: 'Xem sắc nét hướng dẫn Nên & Tránh không cần mở khóa',
+    vipPerk3Title: 'Trọn bộ dài hạn & Chỉ dẫn',
+    vipPerk3Desc:
+        'Mở khóa Tuần, Tháng, Quý, Năm và chỉ dẫn Nên & Tránh sắc nét',
     vipPerk4Title: 'Trải nghiệm thuần khiết',
     vipPerk4Desc: 'Loại bỏ 100% quảng cáo trọn đời',
     vipCloseCta: 'Đã hiểu · Tiếp tục',
@@ -3394,7 +3983,9 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '$rem/$max turns left',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6 turns · No Ads',
-    p1HeaderSubtitle: 'Full access',
+    t3LiteUpgradeLabel: 'Qtr · Yr · 6 turns',
+    liteReadyStatus: (rem, max) => '$rem/$max turns · Instant',
+    p1HeaderSubtitle: 'Full long-term access & ad-free',
     p1LifetimeTag: 'Lifetime',
     p1VipPassSubtag: 'VIP PASS',
     p1SaleOffBadge: '-60% OFF',
@@ -3407,22 +3998,55 @@ class _PlusLocalizedCopy {
     p1Row1Badge: 'No 3h cooldown',
     p1Row2Title: '2-hour Cosmic Window',
     p1Row2Badge: 'Peak natal alignment',
-    p1Row3Title: 'Deep Action Guidance',
-    p1Row3Badge: 'Do & Avoid insights',
+    p1Row3Title: 'Full long-term & Action Guidance',
+    p1Row3Badge: 'Week · Month · Qtr · Yr',
     p1Row4Title: '100% Ad-free experience',
     p1Row4Badge: 'Zero ads',
     p1Row5Title: 'One-time purchase',
     p1Row5Badge: 'No subscription',
     p1ShortFootnote:
-        '6 daily turns reset at 00:00 · Never forces rewarded ads.',
-    originalPriceFormatted: r'$11.99',
-    salePriceFormatted: r'$4.99',
+        'One-time lifetime unlock · No subscription · 100% ad-free.',
+    originalPriceFormatted: r'$7.49',
+    salePriceFormatted: r'$2.99',
+    litePriceFormatted: r'$1.99',
     sheetPrimaryCtaPrefix: '✦ Unlock AstraCue Plus',
-    sheetPrimaryCta: r'✦ Unlock AstraCue Plus — $4.99',
+    sheetPrimaryCta: r'✦ Unlock AstraCue Plus — $2.99',
+    litePrimaryCta: (price) => 'Unlock AstraCue Lite — $price',
     sheetRestoreAction: 'Restore purchase',
     sheetLaterAction: 'Maybe later',
     previewToastMessage:
-        r'AstraCue Plus ($4.99) UI preview is ready for store billing.',
+        r'AstraCue Plus ($2.99) UI preview is ready for store billing.',
+    paywallContextLongTermTitle: 'Unlock Long-Term Readings',
+    paywallContextLongTermSubtitle:
+        'Long-term horizons are never unlocked via ads · Choose Lite or Plus',
+    paywallContextQuarterYearTitle: 'Quarter & Year · Plus Exclusive',
+    paywallContextQuarterYearSubtitle:
+        'Unlock full long-term macro clarity with zero interruptions',
+    paywallContextAdsTitle: 'Pure Ad-Free Sanctuary',
+    liteCardSubtitle: 'One-time · Starter',
+    plusCardSubtitle: 'Lifetime · 60% OFF',
+    plusDecoyTopBadge: r'★ ONLY +$1.00',
+    tierBulletNoAds: '100% Ad-free forever',
+    liteBulletTurns: 'No 3h wait (3 turns/day)',
+    liteBulletHorizons: 'Long-term: Week & Month',
+    liteMissingQuarterYear: 'No Quarter & Year',
+    liteMissingVipPerks: 'No 6 turns & 2h Window',
+    plusBulletTurns: '6 turns/day · No 3h wait',
+    plusBulletHorizons: 'Full Long-term (Wk/Mo/Qtr/Yr)',
+    plusBulletWindow: '2-hour Cosmic Window',
+    plusBulletLifetime: 'One-time lifetime pass',
+    decoyNudgePlusSelected:
+        r'✦ Just $1.00 more than Lite unlocks Quarter, Year, 2x daily turns & Cosmic Window!',
+    decoyNudgeLiteSelected:
+        r'💡 Add just $1.00 for Quarter, Year & 6 daily turns with Plus? Tap to switch →',
+    upgradeSheetTitle: 'Upgrade to AstraCue Plus',
+    upgradeSheetSubtitle:
+        'Unlock Quarter & Year horizons, 6 daily turns & 2h Cosmic Window',
+    liteActiveBanner: '✦ AstraCue Lite active (3 turns · Ad-free · Week & Month)',
+    upgradeRow1Title: 'Unlock Quarter & Year horizons',
+    upgradeRow1Badge: 'Plus exclusive',
+    upgradeRow2Badge: '2x daily turns',
+    upgradePrimaryCtaPrefix: '✦ Upgrade to AstraCue Plus',
     vipHeaderBadge: 'VIP PASS',
     vipSemanticsLabel: 'AstraCue VIP Pass, lifetime privileges active',
     vipEnergyLabel: 'VIP Energy',
@@ -3437,8 +4061,9 @@ class _PlusLocalizedCopy {
     vipPerk1Desc: 'Double daily capacity with zero cooldown delays',
     vipPerk2Title: '2-hour cosmic window',
     vipPerk2Desc: 'Calculated optimal energy window for your natal chart',
-    vipPerk3Title: 'Action guidance unlocked',
-    vipPerk3Desc: 'Full deep actionable insights without ad unlocks',
+    vipPerk3Title: 'Full long-term & Action Guidance',
+    vipPerk3Desc:
+        'Week, Month, Quarter & Year readings plus sharp Do & Avoid insights',
     vipPerk4Title: 'Pure sanctuary',
     vipPerk4Desc: '100% ad-free lifetime experience',
     vipCloseCta: 'Got it · Continue',
@@ -3451,7 +4076,9 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '$rem/$max turnos',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6 turnos · Sin Ads',
-    p1HeaderSubtitle: 'Acceso total',
+    t3LiteUpgradeLabel: 'Trim · Año · 6 turnos',
+    liteReadyStatus: (rem, max) => '$rem/$max turnos · Sin espera',
+    p1HeaderSubtitle: 'Acceso total largo plazo y sin anuncios',
     p1LifetimeTag: 'De por vida',
     p1VipPassSubtag: 'PASE VIP',
     p1SaleOffBadge: '-60% OFF',
@@ -3464,22 +4091,55 @@ class _PlusLocalizedCopy {
     p1Row1Badge: 'Sin espera de 3h',
     p1Row2Title: 'Ventana cósmica de 2 horas',
     p1Row2Badge: 'Alineación natal',
-    p1Row3Title: 'Guía de acción completa',
-    p1Row3Badge: 'Hacer y Evitar',
+    p1Row3Title: 'Largo plazo y guía completa',
+    p1Row3Badge: 'Sem · Mes · Trim · Año',
     p1Row4Title: '100% libre de anuncios',
     p1Row4Badge: 'Cero publicidad',
     p1Row5Title: 'Pago único de por vida',
     p1Row5Badge: 'Sin suscripción',
     p1ShortFootnote:
-        '6 turnos se renuevan a las 00:00 · Nunca exige ver anuncios.',
-    originalPriceFormatted: '11,99 €',
-    salePriceFormatted: '4,99 €',
+        'Pago único de por vida · Sin suscripción · 100% sin anuncios.',
+    originalPriceFormatted: '7,49 €',
+    salePriceFormatted: '2,99 €',
+    litePriceFormatted: '1,99 €',
     sheetPrimaryCtaPrefix: '✦ Desbloquear AstraCue Plus',
-    sheetPrimaryCta: '✦ Desbloquear AstraCue Plus — 4,99 €',
+    sheetPrimaryCta: '✦ Desbloquear AstraCue Plus — 2,99 €',
+    litePrimaryCta: (price) => 'Desbloquear AstraCue Lite — $price',
     sheetRestoreAction: 'Restaurar compra',
     sheetLaterAction: 'Más tarde',
     previewToastMessage:
-        'La vista previa de AstraCue Plus (4,99 €) está lista.',
+        'La vista previa de AstraCue Plus (2,99 €) está lista.',
+    paywallContextLongTermTitle: 'Desbloquear lecturas a largo plazo',
+    paywallContextLongTermSubtitle:
+        'No se desbloquean con anuncios · Elige Lite o sube directo a Plus',
+    paywallContextQuarterYearTitle: 'Trimestre y Año · Exclusivo Plus',
+    paywallContextQuarterYearSubtitle:
+        'Visión completa a largo plazo sin interrupciones',
+    paywallContextAdsTitle: 'Experiencia 100% sin anuncios',
+    liteCardSubtitle: 'Pago único · Básico',
+    plusCardSubtitle: 'De por vida · -60%',
+    plusDecoyTopBadge: '★ SOLO +1,00 €',
+    tierBulletNoAds: '100% sin anuncios',
+    liteBulletTurns: 'Sin espera 3h (3 turnos/día)',
+    liteBulletHorizons: 'Largo plazo: Semana y Mes',
+    liteMissingQuarterYear: 'Sin Trimestre ni Año',
+    liteMissingVipPerks: 'Sin 6 turnos ni Ventana 2h',
+    plusBulletTurns: '6 turnos/día · Sin espera',
+    plusBulletHorizons: 'Largo plazo completo (Sem/Mes/Trim/Año)',
+    plusBulletWindow: 'Ventana cósmica de 2h',
+    plusBulletLifetime: 'Pago único de por vida',
+    decoyNudgePlusSelected:
+        '✦ Por solo 1,00 € más que Lite obtienes Trimestre, Año, 6 turnos y Ventana 2h.',
+    decoyNudgeLiteSelected:
+        '💡 ¿Sumar solo 1,00 € para tener Trimestre, Año y 6 turnos con Plus? Cambiar →',
+    upgradeSheetTitle: 'Mejorar a AstraCue Plus',
+    upgradeSheetSubtitle:
+        'Desbloquea Trimestre, Año, 6 lecturas diarias y Ventana cósmica 2h',
+    liteActiveBanner: '✦ AstraCue Lite activo (3 turnos · Sin Ads · Semana y Mes)',
+    upgradeRow1Title: 'Largo plazo: Trimestre y Año',
+    upgradeRow1Badge: 'Exclusivo Plus',
+    upgradeRow2Badge: 'Doble de turnos',
+    upgradePrimaryCtaPrefix: '✦ Mejorar a AstraCue Plus',
     vipHeaderBadge: 'PASE VIP',
     vipSemanticsLabel: 'AstraCue Pase VIP, privilegios vitalicios activos',
     vipEnergyLabel: 'Energía VIP',
@@ -3494,8 +4154,9 @@ class _PlusLocalizedCopy {
     vipPerk1Desc: 'Doble de energía sin tiempos de espera entre lecturas',
     vipPerk2Title: 'Ventana cósmica de 2 horas',
     vipPerk2Desc: 'Ventana de máxima resonancia según tu carta natal',
-    vipPerk3Title: 'Orientación de acción desbloqueada',
-    vipPerk3Desc: 'Indicaciones completas sin necesidad de ver anuncios',
+    vipPerk3Title: 'Largo plazo y guía completa',
+    vipPerk3Desc:
+        'Semana, Mes, Trimestre y Año junto con orientaciones completas',
     vipPerk4Title: 'Santuario puro',
     vipPerk4Desc: '100% sin publicidad para siempre',
     vipCloseCta: 'Entendido · Continuar',
@@ -3507,7 +4168,9 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '残り $rem/$max 回',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6回即時 · 広告なし',
-    p1HeaderSubtitle: 'フル解放',
+    t3LiteUpgradeLabel: '四半期・年・6回',
+    liteReadyStatus: (rem, max) => '残り $rem/$max 回 · 待機なし',
+    p1HeaderSubtitle: '長期鑑定フル解放・広告完全オフ',
     p1LifetimeTag: '永久版',
     p1VipPassSubtag: 'VIPパス',
     p1SaleOffBadge: '60% OFF',
@@ -3520,20 +4183,50 @@ class _PlusLocalizedCopy {
     p1Row1Badge: '3時間待機なし',
     p1Row2Title: '2時間の吉時ウィンドウ',
     p1Row2Badge: '命式パーソナライズ',
-    p1Row3Title: '全行動指針の完全解放',
-    p1Row3Badge: '推奨と回避',
+    p1Row3Title: '長期鑑定＆行動指針を完全解放',
+    p1Row3Badge: '週・月・四半期・年',
     p1Row4Title: '広告を完全オフ',
     p1Row4Badge: 'バナー・動画ゼロ',
     p1Row5Title: '1回買い切りで永続利用',
     p1Row5Badge: '月額課金なし',
-    p1ShortFootnote: '毎日00:00に6回リセット · 動画広告の強制はありません。',
-    originalPriceFormatted: '¥1,800',
-    salePriceFormatted: '¥700',
+    p1ShortFootnote: '1回買い切り・月額なし・広告100%オフ。',
+    originalPriceFormatted: '¥1,100',
+    salePriceFormatted: '¥450',
+    litePriceFormatted: '¥300',
     sheetPrimaryCtaPrefix: '✦ AstraCue Plus を解放',
-    sheetPrimaryCta: '✦ AstraCue Plus を解放 — ¥700',
+    sheetPrimaryCta: '✦ AstraCue Plus を解放 — ¥450',
+    litePrimaryCta: (price) => 'AstraCue Lite を解放 — $price',
     sheetRestoreAction: '購入を復元',
     sheetLaterAction: 'あとで',
-    previewToastMessage: 'AstraCue Plus (¥700) UIプレビューが有効です。',
+    previewToastMessage: 'AstraCue Plus (¥450) UIプレビューが有効です。',
+    paywallContextLongTermTitle: '長期リーディングを解放',
+    paywallContextLongTermSubtitle: '長期項目は広告解除不可 · LiteまたはPlusを選択',
+    paywallContextQuarterYearTitle: '四半期・年間鑑定 · Plus限定',
+    paywallContextQuarterYearSubtitle: 'すべての長期運勢と1日6回鑑定を永久解放',
+    paywallContextAdsTitle: '完全広告なしの静謐空間',
+    liteCardSubtitle: '買い切り · 基本',
+    plusCardSubtitle: '永久版 · 60% OFF',
+    plusDecoyTopBadge: '★ 差額わずか +¥150',
+    tierBulletNoAds: '広告を100%オフ',
+    liteBulletTurns: '待機なし (1日3回)',
+    liteBulletHorizons: '長期: 今週＆今月',
+    liteMissingQuarterYear: '四半期・年間は対象外',
+    liteMissingVipPerks: '6回枠＆吉時ウィンドウなし',
+    plusBulletTurns: '1日6回 · 待機なし',
+    plusBulletHorizons: '長期フル解放 (週/月/四半期/年)',
+    plusBulletWindow: '2時間の吉時ウィンドウ',
+    plusBulletLifetime: '1回買い切り永久版',
+    decoyNudgePlusSelected:
+        '✦ Liteに+¥150だけで四半期・年間鑑定、1日6回＆吉時ウィンドウまで全解放！',
+    decoyNudgeLiteSelected:
+        '💡 +¥150で四半期・年間と1日6回のPlusに変更しますか？ タップして切替 →',
+    upgradeSheetTitle: 'AstraCue Plus へアップグレード',
+    upgradeSheetSubtitle: '四半期・年間鑑定、1日6回枠＆吉時ウィンドウを解放',
+    liteActiveBanner: '✦ AstraCue Lite 有効中 (3回・広告なし・週＆月)',
+    upgradeRow1Title: '長期鑑定: 四半期＆年間',
+    upgradeRow1Badge: 'Plus限定',
+    upgradeRow2Badge: '1日2倍',
+    upgradePrimaryCtaPrefix: '✦ AstraCue Plus へアップグレード',
     vipHeaderBadge: 'VIP PASS',
     vipSemanticsLabel: 'AstraCue VIPパス、無期限特典が有効です',
     vipEnergyLabel: 'VIPエネルギー',
@@ -3548,8 +4241,8 @@ class _PlusLocalizedCopy {
     vipPerk1Desc: '枠数2倍・3時間の待機時間なしで即座に鑑定',
     vipPerk2Title: '2時間の吉時ウィンドウ',
     vipPerk2Desc: 'あなたの命式に最も適した1日最良の吉刻を提示',
-    vipPerk3Title: '行動指針の完全開放',
-    vipPerk3Desc: '広告解除なしで推奨行動と注意点を常時閲覧',
+    vipPerk3Title: '長期鑑定＆行動指針を完全開放',
+    vipPerk3Desc: '週・月・四半期・年の長期分析と推奨・注意指針を常時閲覧',
     vipPerk4Title: '純粋な静謐空間',
     vipPerk4Desc: '生涯100%広告非表示の体験',
     vipCloseCta: '確認 · 続ける',
@@ -3561,7 +4254,9 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => 'เหลือ $rem/$max ครั้ง',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6 ครั้ง · ปิด Ads',
-    p1HeaderSubtitle: 'ปลดล็อกครบ',
+    t3LiteUpgradeLabel: 'ไตรมาส · ปี · 6 ครั้ง',
+    liteReadyStatus: (rem, max) => 'เหลือ $rem/$max ครั้ง · ไม่ต้องรอ',
+    p1HeaderSubtitle: 'ปลดล็อกระยะยาวครบ & ไร้โฆษณา',
     p1LifetimeTag: 'ตลอดชีพ',
     p1VipPassSubtag: 'VIP PASS',
     p1SaleOffBadge: 'ลด 60%',
@@ -3574,20 +4269,51 @@ class _PlusLocalizedCopy {
     p1Row1Badge: 'ไม่ต้องรอ 3 ชม.',
     p1Row2Title: 'ช่วงเวลาคอสมิก 2 ชั่วโมง',
     p1Row2Badge: 'สอดคล้องดวงชะตา',
-    p1Row3Title: 'ปลดล็อกคำแนะนำการกระทำ',
-    p1Row3Badge: 'ควรทำและหลีกเลี่ยง',
+    p1Row3Title: 'ปลดล็อกระยะยาว & คำแนะนำ',
+    p1Row3Badge: 'สัปดาห์·เดือน·ไตรมาส·ปี',
     p1Row4Title: 'ปิดโฆษณาทั้งหมด 100%',
     p1Row4Badge: 'ไม่มีโฆษณาตลอดชีพ',
     p1Row5Title: 'ซื้อครั้งเดียวใช้ได้ตลอด',
     p1Row5Badge: 'ไม่หักรายเดือน',
-    p1ShortFootnote: 'รีเซ็ต 6 ครั้งเวลา 00:00 น. ทุกวัน · ไม่บังคับดูโฆษณา',
-    originalPriceFormatted: '฿429',
-    salePriceFormatted: '฿179',
+    p1ShortFootnote: 'ซื้อครั้งเดียวตลอดชีพ · ไม่หักรายเดือน · ไร้โฆษณา 100%',
+    originalPriceFormatted: '฿249',
+    salePriceFormatted: '฿99',
+    litePriceFormatted: '฿69',
     sheetPrimaryCtaPrefix: '✦ ปลดล็อก AstraCue Plus',
-    sheetPrimaryCta: '✦ ปลดล็อก AstraCue Plus — ฿179',
+    sheetPrimaryCta: '✦ ปลดล็อก AstraCue Plus — ฿99',
+    litePrimaryCta: (price) => 'ปลดล็อก AstraCue Lite — $price',
     sheetRestoreAction: 'กู้คืนการซื้อ',
     sheetLaterAction: 'ไว้ทีหลัง',
-    previewToastMessage: 'ตัวอย่าง UI ของ AstraCue Plus (฿179) พร้อมใช้งานแล้ว',
+    previewToastMessage: 'ตัวอย่าง UI ของ AstraCue Plus (฿99) พร้อมใช้งานแล้ว',
+    paywallContextLongTermTitle: 'ปลดล็อกการวิเคราะห์ระยะยาว',
+    paywallContextLongTermSubtitle:
+        'ไม่สามารถดูโฆษณาเพื่อปลดล็อกได้ · เลือก Lite หรืออัปเป็น Plus',
+    paywallContextQuarterYearTitle: 'ไตรมาส & รายปี · เฉพาะ Plus',
+    paywallContextQuarterYearSubtitle: 'ปลดล็อกภาพรวมระยะยาวครบทุกช่วงเวลา',
+    paywallContextAdsTitle: 'พื้นที่แห่งความสงบไร้โฆษณา',
+    liteCardSubtitle: 'ซื้อครั้งเดียว · เริ่มต้น',
+    plusCardSubtitle: 'ตลอดชีพ · ลด 60%',
+    plusDecoyTopBadge: '★ เพิ่มแค่ ฿30',
+    tierBulletNoAds: 'ปิดโฆษณา 100%',
+    liteBulletTurns: 'ไม่ต้องรอ 3 ชม. (3 ครั้ง/วัน)',
+    liteBulletHorizons: 'ระยะยาว: สัปดาห์ & เดือน',
+    liteMissingQuarterYear: 'ไม่มีไตรมาส & รายปี',
+    liteMissingVipPerks: 'ไม่มี 6 ครั้ง & ฤกษ์มงคล 2 ชม.',
+    plusBulletTurns: '6 ครั้ง/วัน · ไม่ต้องรอ',
+    plusBulletHorizons: 'ระยะยาวครบ (สัปดาห์/เดือน/ไตรมาส/ปี)',
+    plusBulletWindow: 'ฤกษ์มงคล 2 ชั่วโมง',
+    plusBulletLifetime: 'ซื้อครั้งเดียวตลอดชีพ',
+    decoyNudgePlusSelected:
+        '✦ เพิ่มแค่ ฿30 จาก Lite รับครบไตรมาส รายปี 6 ครั้ง/วัน และฤกษ์มงคลตลอดชีพ!',
+    decoyNudgeLiteSelected:
+        '💡 เพิ่มแค่ ฿30 เพื่อรับไตรมาส รายปี & 6 ครั้ง/วันกับ Plus? แตะเพื่อสลับ →',
+    upgradeSheetTitle: 'อัปเกรดเป็น AstraCue Plus',
+    upgradeSheetSubtitle: 'ปลดล็อกไตรมาส รายปี 6 ครั้งต่อวัน และฤกษ์มงคล 2 ชม.',
+    liteActiveBanner: '✦ ใช้งาน AstraCue Lite อยู่ (3 ครั้ง · ไร้ Ads · สัปดาห์ & เดือน)',
+    upgradeRow1Title: 'ปลดล็อกระยะยาว: ไตรมาส & ปี',
+    upgradeRow1Badge: 'เฉพาะ Plus',
+    upgradeRow2Badge: 'เพิ่มเป็น 2 เท่า',
+    upgradePrimaryCtaPrefix: '✦ อัปเกรดเป็น AstraCue Plus',
     vipHeaderBadge: 'VIP PASS',
     vipSemanticsLabel: 'AstraCue VIP Pass สิทธิพิเศษตลอดชีพเปิดใช้งานแล้ว',
     vipEnergyLabel: 'พลังงาน VIP',
@@ -3602,8 +4328,9 @@ class _PlusLocalizedCopy {
     vipPerk1Desc: 'พลังงานเพิ่ม 2 เท่า ไม่มีเวลารอ 3 ชั่วโมง',
     vipPerk2Title: 'ช่วงเวลาฤกษ์มงคล 2 ชั่วโมง',
     vipPerk2Desc: 'คำนวณช่วงเวลาที่ดีที่สุดในแต่ละวันสำหรับดวงคุณ',
-    vipPerk3Title: 'ปลดล็อกคำแนะนำการกระทำ',
-    vipPerk3Desc: 'ดูสิ่งที่ควรทำและหลีกเลี่ยงได้ทันทีโดยไม่ต้องดูโฆษณา',
+    vipPerk3Title: 'ระยะยาวครบ & คำแนะนำ',
+    vipPerk3Desc:
+        'ดูสัปดาห์ เดือน ไตรมาส ปี และสิ่งที่ควรทำ-หลีกเลี่ยงได้ทันที',
     vipPerk4Title: 'พื้นที่แห่งความสงบ',
     vipPerk4Desc: 'ปราศจากโฆษณา 100% ตลอดชีพ',
     vipCloseCta: 'เข้าใจแล้ว · ใช้งานต่อ',
@@ -3616,7 +4343,9 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '$rem/$max बारी शेष',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6 बारी · बिना Ads',
-    p1HeaderSubtitle: 'पूर्ण अनलॉक',
+    t3LiteUpgradeLabel: 'तिमाही · वर्ष · 6 बारी',
+    liteReadyStatus: (rem, max) => '$rem/$max बारी · कोई प्रतीक्षा नहीं',
+    p1HeaderSubtitle: 'पूर्ण दीर्घकालिक पहुँच व विज्ञापन-मुक्त',
     p1LifetimeTag: 'लाइफटाइम',
     p1VipPassSubtag: 'VIP पास',
     p1SaleOffBadge: '60% छूट',
@@ -3629,21 +4358,52 @@ class _PlusLocalizedCopy {
     p1Row1Badge: '3 घंटे प्रतीक्षा नहीं',
     p1Row2Title: '2 घंटे का कॉस्मिक विंडो',
     p1Row2Badge: 'कुंडली अनुकूलन',
-    p1Row3Title: 'कार्य मार्गदर्शन अनलॉक',
-    p1Row3Badge: 'करें और बचें',
+    p1Row3Title: 'दीर्घकालिक व कार्य मार्गदर्शन',
+    p1Row3Badge: 'सप्ताह·माह·तिमाही·वर्ष',
     p1Row4Title: 'सभी विज्ञापन पूरी तरह बंद',
     p1Row4Badge: '0 बैनर व वीडियो',
     p1Row5Title: 'एक बार की खरीदारी',
     p1Row5Badge: 'कोई सदस्यता नहीं',
     p1ShortFootnote:
-        'हर रात 00:00 बजे 6 बारी रीसेट · कभी विज्ञापन नहीं देखना पड़ेगा।',
-    originalPriceFormatted: '₹999',
-    salePriceFormatted: '₹399',
+        'एक बार की लाइफटाइम खरीदारी · कोई सदस्यता नहीं · 100% विज्ञापन-मुक्त।',
+    originalPriceFormatted: '₹629',
+    salePriceFormatted: '₹249',
+    litePriceFormatted: '₹169',
     sheetPrimaryCtaPrefix: '✦ AstraCue Plus अनलॉक करें',
-    sheetPrimaryCta: '✦ AstraCue Plus अनलॉक करें — ₹399',
+    sheetPrimaryCta: '✦ AstraCue Plus अनलॉक करें — ₹249',
+    litePrimaryCta: (price) => 'AstraCue Lite अनलॉक करें — $price',
     sheetRestoreAction: 'खरीदारी रीस्टोर करें',
     sheetLaterAction: 'बाद में',
-    previewToastMessage: 'AstraCue Plus (₹399) UI प्रीव्यू तैयार है।',
+    previewToastMessage: 'AstraCue Plus (₹249) UI प्रीव्यू तैयार है।',
+    paywallContextLongTermTitle: 'दीर्घकालिक विश्लेषण अनलॉक करें',
+    paywallContextLongTermSubtitle:
+        'दीर्घकालिक विकल्प विज्ञापन से नहीं खुलते · Lite या Plus चुनें',
+    paywallContextQuarterYearTitle: 'तिमाही व वर्ष · केवल Plus में',
+    paywallContextQuarterYearSubtitle: 'पूर्ण दीर्घकालिक स्पष्टता और शून्य विज्ञापन',
+    paywallContextAdsTitle: 'पूर्णतः विज्ञापन-मुक्त अनुभव',
+    liteCardSubtitle: 'एक बार · बेसिक',
+    plusCardSubtitle: 'लाइफटाइम · 60% छूट',
+    plusDecoyTopBadge: '★ केवल +₹80 अधिक',
+    tierBulletNoAds: '100% विज्ञापन-मुक्त',
+    liteBulletTurns: 'प्रतीक्षा नहीं (3 बारी/दिन)',
+    liteBulletHorizons: 'दीर्घकालिक: सप्ताह व माह',
+    liteMissingQuarterYear: 'तिमाही व वर्ष शामिल नहीं',
+    liteMissingVipPerks: '6 बारी व शुभ मुहूर्त नहीं',
+    plusBulletTurns: '6 बारी/दिन · कोई प्रतीक्षा नहीं',
+    plusBulletHorizons: 'पूर्ण दीर्घकालिक (सप्ताह/माह/तिमाही/वर्ष)',
+    plusBulletWindow: '2 घंटे का शुभ मुहूर्त',
+    plusBulletLifetime: 'एक बार की लाइफटाइम खरीदारी',
+    decoyNudgePlusSelected:
+        '✦ Lite से केवल ₹80 अधिक में तिमाही, वर्ष, दोगुनी बारी और शुभ मुहूर्त पाएँ।',
+    decoyNudgeLiteSelected:
+        '💡 केवल ₹80 और जोड़कर तिमाही, वर्ष व 6 बारी वाला Plus चुनें? बदलें →',
+    upgradeSheetTitle: 'AstraCue Plus में अपग्रेड करें',
+    upgradeSheetSubtitle: 'तिमाही, वर्ष, प्रतिदिन 6 बारी और शुभ मुहूर्त अनलॉक करें',
+    liteActiveBanner: '✦ AstraCue Lite सक्रिय (3 बारी · बिना Ads · सप्ताह व माह)',
+    upgradeRow1Title: 'दीर्घकालिक: तिमाही व वर्ष',
+    upgradeRow1Badge: 'केवल Plus',
+    upgradeRow2Badge: 'दोगुनी बारी',
+    upgradePrimaryCtaPrefix: '✦ AstraCue Plus में अपग्रेड करें',
     vipHeaderBadge: 'VIP PASS',
     vipSemanticsLabel: 'AstraCue VIP पास, आजीवन विशेषाधिकार सक्रिय हैं।',
     vipEnergyLabel: 'वीआईपी ऊर्जा',
@@ -3658,8 +4418,8 @@ class _PlusLocalizedCopy {
     vipPerk1Desc: 'दोगुनी क्षमता और बिना किसी 3 घंटे के अंतराल के',
     vipPerk2Title: '2 घंटे का शुभ मुहूर्त',
     vipPerk2Desc: 'आपकी कुंडली के अनुसार दिन का सर्वोत्तम काल',
-    vipPerk3Title: 'कार्य मार्गदर्शन अनलॉक',
-    vipPerk3Desc: 'बिना विज्ञापन देखे पूर्ण मार्गदर्शन उपलब्ध',
+    vipPerk3Title: 'पूर्ण दीर्घकालिक व मार्गदर्शन',
+    vipPerk3Desc: 'सप्ताह, माह, तिमाही, वर्ष विश्लेषण व स्पष्ट मार्गदर्शन उपलब्ध',
     vipPerk4Title: 'विशुद्ध अनुभव',
     vipPerk4Desc: 'आजीवन 100% विज्ञापन-मुक्त अनुभव',
     vipCloseCta: 'समझ गया · आगे बढ़ें',
@@ -3671,7 +4431,9 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '剩余 $rem/$max 次',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6次即刻 · 免广告',
-    p1HeaderSubtitle: '完整解锁',
+    t3LiteUpgradeLabel: '本季 · 今年 · 6次',
+    liteReadyStatus: (rem, max) => '剩余 $rem/$max 次 · 零等待',
+    p1HeaderSubtitle: '完整长期周期与纯净免广告',
     p1LifetimeTag: '永久版',
     p1VipPassSubtag: '尊享通行证',
     p1SaleOffBadge: '立省 60%',
@@ -3684,20 +4446,48 @@ class _PlusLocalizedCopy {
     p1Row1Badge: '免除3小时冷却',
     p1Row2Title: '2 小时专属黄道吉时',
     p1Row2Badge: '命盘个性化',
-    p1Row3Title: '行动指南全量解锁',
-    p1Row3Badge: '宜忌指导',
+    p1Row3Title: '长期解读与行动指南全量解锁',
+    p1Row3Badge: '周·月·季·年',
     p1Row4Title: '彻底关闭所有广告',
     p1Row4Badge: '0 横幅与视频',
     p1Row5Title: '一次购买永久有效',
     p1Row5Badge: '无月费订阅',
-    p1ShortFootnote: '每日 00:00 重置 6 次额度 · 绝不强制观看激励广告。',
-    originalPriceFormatted: '¥88',
-    salePriceFormatted: '¥35',
+    p1ShortFootnote: '一次买断永久有效 · 无月费订阅 · 100% 去除全部广告。',
+    originalPriceFormatted: '¥55',
+    salePriceFormatted: '¥22',
+    litePriceFormatted: '¥15',
     sheetPrimaryCtaPrefix: '✦ 解锁 AstraCue Plus',
-    sheetPrimaryCta: '✦ 解锁 AstraCue Plus — ¥35',
+    sheetPrimaryCta: '✦ 解锁 AstraCue Plus — ¥22',
+    litePrimaryCta: (price) => '解锁 AstraCue Lite — $price',
     sheetRestoreAction: '恢复购买',
     sheetLaterAction: '稍后再说',
-    previewToastMessage: 'AstraCue Plus (¥35) 界面预览已就绪。',
+    previewToastMessage: 'AstraCue Plus (¥22) 界面预览已就绪。',
+    paywallContextLongTermTitle: '解锁长期趋势分析',
+    paywallContextLongTermSubtitle: '长期选项不支持看广告解锁 · 可选 Lite 或直上 Plus',
+    paywallContextQuarterYearTitle: '本季与今年 · Plus 专属',
+    paywallContextQuarterYearSubtitle: '完整洞悉中长期周期，全程无广告干扰',
+    paywallContextAdsTitle: '100% 纯净无广告体验',
+    liteCardSubtitle: '一次买断 · 轻量版',
+    plusCardSubtitle: '永久版 · 立省 60%',
+    plusDecoyTopBadge: '★ 仅多花 ¥7',
+    tierBulletNoAds: '彻底关闭全部广告',
+    liteBulletTurns: '免 3h 冷却（每日 3 次）',
+    liteBulletHorizons: '长期周期：本周与本月',
+    liteMissingQuarterYear: '不含本季与今年',
+    liteMissingVipPerks: '不含每日 6 次与吉时',
+    plusBulletTurns: '每日 6 次 · 零等待',
+    plusBulletHorizons: '完整长期（周/月/季/年）',
+    plusBulletWindow: '2 小时专属吉时',
+    plusBulletLifetime: '一次买断永久有效',
+    decoyNudgePlusSelected: '✦ 比 Lite 仅多 ¥7，即可解锁本季/今年、每日 6 次与专属吉时！',
+    decoyNudgeLiteSelected: '💡 仅加 ¥7 即可升级本季/今年与每日 6 次 Plus？点击切换 →',
+    upgradeSheetTitle: '升级至 AstraCue Plus',
+    upgradeSheetSubtitle: '解锁本季与今年长期分析、每日 6 次额度与专属吉时',
+    liteActiveBanner: '✦ AstraCue Lite 已生效（每日 3 次 · 免广告 · 本周/本月）',
+    upgradeRow1Title: '解锁长期周期：本季与今年',
+    upgradeRow1Badge: 'Plus 专属',
+    upgradeRow2Badge: '额度翻倍',
+    upgradePrimaryCtaPrefix: '✦ 升级 AstraCue Plus',
     vipHeaderBadge: '尊享通行证',
     vipSemanticsLabel: 'AstraCue VIP 通行证，终身特权已激活',
     vipEnergyLabel: 'VIP 能量',
@@ -3712,8 +4502,8 @@ class _PlusLocalizedCopy {
     vipPerk1Desc: '翻倍解读次数，无需等待 3 小时冷却',
     vipPerk2Title: '2 小时专属吉时',
     vipPerk2Desc: '基于生辰命盘精算每日最佳能量时段',
-    vipPerk3Title: '行动指南全量解锁',
-    vipPerk3Desc: '无需观看广告，即刻查看宜忌指导',
+    vipPerk3Title: '长期周期与行动指南',
+    vipPerk3Desc: '全面开放周、月、季、年长期趋势与清晰宜忌指导',
     vipPerk4Title: '纯净专注体验',
     vipPerk4Desc: '终身 100% 免除一切广告干扰',
     vipCloseCta: '已知晓 · 继续使用',
@@ -3725,7 +4515,9 @@ class _PlusLocalizedCopy {
     t3ReadyStatus: (rem, max) => '$rem/$max회 남음',
     t3TimerStatus: (rem, max, cd) => '$rem/$max · $cd',
     t3PlusActionLabel: '6회 즉시 · 광고 제거',
-    p1HeaderSubtitle: '전체 잠금 해제',
+    t3LiteUpgradeLabel: '분기 · 올해 · 6회',
+    liteReadyStatus: (rem, max) => '$rem/$max회 남음 · 대기 없음',
+    p1HeaderSubtitle: '장기 분석 전면 개방 & 광고 제거',
     p1LifetimeTag: '평생 소장',
     p1VipPassSubtag: 'VIP 패스',
     p1SaleOffBadge: '60% 할인',
@@ -3738,20 +4530,50 @@ class _PlusLocalizedCopy {
     p1Row1Badge: '3시간 대기 없음',
     p1Row2Title: '2시간 맞춤 황도길시',
     p1Row2Badge: '사주 명식 맞춤',
-    p1Row3Title: '행동 가이드 전면 개방',
-    p1Row3Badge: '권장 및 주의',
+    p1Row3Title: '장기 분석 및 행동 가이드 개방',
+    p1Row3Badge: '주·월·분기·연',
     p1Row4Title: '모든 광고 완전 제거',
     p1Row4Badge: '배너·영상 0개',
     p1Row5Title: '1회 구매로 평생 이용',
     p1Row5Badge: '월 구독료 없음',
-    p1ShortFootnote: '매일 00:00에 6회 초기화 · 보상형 광고를 강제하지 않습니다.',
-    originalPriceFormatted: '₩16,000',
-    salePriceFormatted: '₩6,600',
+    p1ShortFootnote: '1회 결제 평생 소장 · 월 구독 없음 · 100% 광고 제거.',
+    originalPriceFormatted: '₩11,000',
+    salePriceFormatted: '₩4,400',
+    litePriceFormatted: '₩2,900',
     sheetPrimaryCtaPrefix: '✦ AstraCue Plus 잠금 해제',
-    sheetPrimaryCta: '✦ AstraCue Plus 잠금 해제 — ₩6,600',
+    sheetPrimaryCta: '✦ AstraCue Plus 잠금 해제 — ₩4,400',
+    litePrimaryCta: (price) => 'AstraCue Lite 잠금 해제 — $price',
     sheetRestoreAction: '구매 복원',
     sheetLaterAction: '나중에',
-    previewToastMessage: 'AstraCue Plus (₩6,600) UI 프리뷰가 준비되었습니다.',
+    previewToastMessage: 'AstraCue Plus (₩4,400) UI 프리뷰가 준비되었습니다.',
+    paywallContextLongTermTitle: '장기 흐름 분석 잠금 해제',
+    paywallContextLongTermSubtitle: '장기 항목은 광고로 해제 불가 · Lite 또는 Plus 선택',
+    paywallContextQuarterYearTitle: '분기 & 연간 분석 · Plus 전용',
+    paywallContextQuarterYearSubtitle: '광고 없이 중장기 흐름을 한눈에 확인하세요',
+    paywallContextAdsTitle: '100% 광고 없는 청정 환경',
+    liteCardSubtitle: '1회 구매 · 베이직',
+    plusCardSubtitle: '평생 소장 · 60% 할인',
+    plusDecoyTopBadge: '★ 단 ₩1,500 차이',
+    tierBulletNoAds: '100% 광고 완전 제거',
+    liteBulletTurns: '대기 없음 (일일 3회)',
+    liteBulletHorizons: '장기: 주간 & 월간',
+    liteMissingQuarterYear: '분기 & 연간 미포함',
+    liteMissingVipPerks: '일일 6회 & 황도길시 미포함',
+    plusBulletTurns: '일일 6회 · 대기 없음',
+    plusBulletHorizons: '장기 전체 (주/월/분기/연)',
+    plusBulletWindow: '2시간 맞춤 황도길시',
+    plusBulletLifetime: '1회 구매 평생 소장',
+    decoyNudgePlusSelected:
+        '✦ Lite보다 단 ₩1,500만 더하면 분기·연간 분석, 일일 6회, 황도길시까지 평생 소장!',
+    decoyNudgeLiteSelected:
+        '💡 ₩1,500만 추가해 분기·연간과 일일 6회 Plus로 업그레이드할까요? 전환 →',
+    upgradeSheetTitle: 'AstraCue Plus 업그레이드',
+    upgradeSheetSubtitle: '분기·연간 장기 분석, 일일 6회 분석 및 황도길시 개방',
+    liteActiveBanner: '✦ AstraCue Lite 이용 중 (일일 3회 · 광고 제거 · 주간/월간)',
+    upgradeRow1Title: '장기 분석: 분기 & 연간',
+    upgradeRow1Badge: 'Plus 전용',
+    upgradeRow2Badge: '횟수 2배',
+    upgradePrimaryCtaPrefix: '✦ AstraCue Plus 업그레이드',
     vipHeaderBadge: 'VIP 패스',
     vipSemanticsLabel: 'AstraCue VIP 패스, 평생 특권이 활성화되었습니다',
     vipEnergyLabel: 'VIP 에너지',
@@ -3766,8 +4588,8 @@ class _PlusLocalizedCopy {
     vipPerk1Desc: '2배 혜택 및 3시간 대기 시간 전면 해제',
     vipPerk2Title: '2시간 맞춤 황도길시',
     vipPerk2Desc: '사주 명식 기반 하루 중 가장 상서로운 시간 안내',
-    vipPerk3Title: '행동 가이드 전면 개방',
-    vipPerk3Desc: '광고 시청 없이 권장 및 주의 사항 즉시 확인',
+    vipPerk3Title: '장기 분석 및 행동 가이드',
+    vipPerk3Desc: '주간·월간·분기·연간 분석과 명확한 권장·주의 지침 제공',
     vipPerk4Title: '순수한 몰입 환경',
     vipPerk4Desc: '평생 100% 광고 없는 청정 환경',
     vipCloseCta: '확인 · 바로 시작',

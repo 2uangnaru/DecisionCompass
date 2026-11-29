@@ -33,6 +33,7 @@ class DemoPlusStore implements PlusStore {
 
   final Duration delay;
   static const ownedKey = 'plus_demo_owned_v1';
+  static const ownedProductsKey = 'plus_demo_owned_products_v1';
   final _updates = StreamController<List<PlusPurchaseUpdate>>.broadcast();
 
   @override
@@ -67,7 +68,14 @@ class DemoPlusStore implements PlusStore {
     unawaited(
       Future<void>.delayed(delay, () async {
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool(ownedKey, true);
+        final owned = (prefs.getStringList(ownedProductsKey) ?? const <String>[])
+            .toSet()
+          ..add(product.id);
+        await prefs.setStringList(ownedProductsKey, owned.toList());
+        if (product.id == PlusBillingConfig.defaultProductId ||
+            product.id == PlusBillingConfig.defaultUpgradeProductId) {
+          await prefs.setBool(ownedKey, true);
+        }
         _updates.add([_owned(product.id, PlusPurchaseStatus.purchased)]);
       }),
     );
@@ -77,9 +85,13 @@ class DemoPlusStore implements PlusStore {
   @override
   Future<void> restore() async {
     final prefs = await SharedPreferences.getInstance();
-    if (prefs.getBool(ownedKey) ?? false) {
+    final owned = <String>{
+      ...?prefs.getStringList(ownedProductsKey),
+      if (prefs.getBool(ownedKey) ?? false) PlusBillingConfig.defaultProductId,
+    };
+    if (owned.isNotEmpty) {
       _updates.add([
-        _owned(PlusBillingConfig.defaultProductId, PlusPurchaseStatus.restored),
+        for (final id in owned) _owned(id, PlusPurchaseStatus.restored),
       ]);
     }
   }

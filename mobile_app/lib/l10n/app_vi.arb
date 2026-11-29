@@ -388,5 +388,14 @@
   "compassPillarVedic": "CHIÊM TINH VỆ ĐÀ",
   "compassPillarLifePath": "SỐ CHỦ ĐẠO",
   "compassPillarElement": "BẢN MỆNH",
-  "compassPillarAnimal": "ĐỊA CHI"
+  "compassPillarAnimal": "ĐỊA CHI",
+  "periodWeek": "Tuần",
+  "periodMonth": "Tháng",
+  "periodQuarter": "Quý",
+  "periodYear": "Năm",
+  "periodLongTermLabel": "DÀI HẠN",
+  "luckyTimesWeek": "Những ngày vượng nhất tuần này",
+  "luckyTimesMonth": "Giai đoạn vượng nhất tháng này",
+  "luckyTimesQuarter": "Nhịp vượng nhất quý này",
+  "luckyTimesYear": "Những tháng đỉnh cao năm nay"
 }

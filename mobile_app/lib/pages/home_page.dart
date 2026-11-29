@@ -159,7 +159,7 @@ class _HomePageState extends State<HomePage>
   bool _isModeLocked(DecisionMode mode) {
     if (!widget.dependencies.adsEnabled ||
         mode == DecisionMode.yesNo ||
-        widget.dependencies.plusActive) {
+        widget.dependencies.adFreeActive) {
       return false;
     }
     final now = widget.dependencies.nowLocal();
@@ -171,7 +171,7 @@ class _HomePageState extends State<HomePage>
   bool _isCategoryLocked(engine.ReadingCategory category) {
     if (!widget.dependencies.adsEnabled ||
         category == engine.ReadingCategory.general ||
-        widget.dependencies.plusActive) {
+        widget.dependencies.adFreeActive) {
       return false;
     }
     final now = widget.dependencies.nowLocal();
@@ -292,11 +292,13 @@ class _HomePageState extends State<HomePage>
 
   ReadingEnergySnapshot _currentEnergySnapshot() {
     final now = widget.dependencies.nowLocal();
+    final tier = widget.dependencies.accessTier;
     final plus = widget.dependencies.plusActive;
     return ReadingEnergySnapshot.fromQuota(
       quota: widget.dependencies.quotaManager,
       nowLocal: now,
       isPlusActiveOverride: plus,
+      accessTierOverride: tier,
       auspiciousHourWindowOverride: plus ? _auspiciousHour(now) : null,
     );
   }
@@ -659,8 +661,8 @@ class _HomePageState extends State<HomePage>
               ],
             ),
           ),
-          // Plus is ad-free: no banner and no reserved blank slot.
-          if (!widget.dependencies.plusActive)
+          // Lite & Plus are ad-free: no banner and no reserved blank slot.
+          if (!widget.dependencies.adFreeActive)
             AdBannerSlot(
               ads: widget.dependencies.adService,
               placement: BannerPlacement.home,
@@ -751,6 +753,7 @@ class _HomePageState extends State<HomePage>
                   child: AstraCuePlusHeaderBadge(
                     onTap: _openPlusSheet,
                     isVip: _currentEnergySnapshot().isPlusActive,
+                    accessTier: _currentEnergySnapshot().accessTier,
                   ),
                 ),
               ),

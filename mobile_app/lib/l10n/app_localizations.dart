@@ -2450,6 +2450,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'EARTHLY BRANCH'**
   String get compassPillarAnimal;
+
+  /// No description provided for @periodWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get periodWeek;
+
+  /// No description provided for @periodMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get periodMonth;
+
+  /// No description provided for @periodQuarter.
+  ///
+  /// In en, this message translates to:
+  /// **'Quarter'**
+  String get periodQuarter;
+
+  /// No description provided for @periodYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get periodYear;
+
+  /// No description provided for @periodLongTermLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'LONG-TERM'**
+  String get periodLongTermLabel;
+
+  /// No description provided for @luckyTimesWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Strongest days this week'**
+  String get luckyTimesWeek;
+
+  /// No description provided for @luckyTimesMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Strongest windows this month'**
+  String get luckyTimesMonth;
+
+  /// No description provided for @luckyTimesQuarter.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak periods this quarter'**
+  String get luckyTimesQuarter;
+
+  /// No description provided for @luckyTimesYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak months this year'**
+  String get luckyTimesYear;
 }
 
 class _AppLocalizationsDelegate

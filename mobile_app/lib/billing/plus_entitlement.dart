@@ -8,10 +8,27 @@ import '../services/ad_runtime.dart';
 import 'plus_billing.dart';
 import 'plus_demo.dart' show plusDemoSource;
 
-/// Read-only Plus state for gates. [isActive] is the app's single source of
-/// truth; it only turns on after a VERIFIED purchase.
+/// Active paid tier.
+/// - [free]: 3 daily turns with 3h cooldown, ads enabled, intraday only.
+/// - [lite]: ad-free, 3 daily turns with 0s cooldown, intraday + Week & Month.
+/// - [plus]: ad-free, 6 daily turns with 0s cooldown, intraday + Week, Month,
+///   Quarter & Year + 2-hour auspicious window.
+enum AccessTier { free, lite, plus }
+
+/// Read-only entitlement state for gates. [tier] and [isActive] are the app's
+/// single source of truth; paid tiers only turn on after a VERIFIED purchase.
 abstract interface class PlusAccess implements Listenable {
   bool get isActive;
+  AccessTier get tier;
+}
+
+extension PlusAccessCapabilities on PlusAccess {
+  bool get isLiteActive => tier == AccessTier.lite;
+  bool get isAdFree => tier != AccessTier.free;
+  bool get canSkipCooldown => tier != AccessTier.free;
+  bool get hasSixDailyTurns => tier == AccessTier.plus;
+  bool get canViewWeekAndMonth => tier != AccessTier.free;
+  bool get canViewQuarterAndYear => tier == AccessTier.plus;
 }
 
 enum PlusCheckoutState { idle, purchasing, pending, verifying, restoring }
@@ -74,6 +91,8 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
     required this.store,
     required this.verifier,
     required this.productId,
+    this.liteProductId,
+    this.upgradeProductId,
     this.ads,
     this.requireSupportedSaleClaims = true,
     this.acceptDemoProofs = false,
@@ -86,6 +105,8 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
   final PlusStore store;
   final PlusPurchaseVerifier verifier;
   final String productId;
+  final String? liteProductId;
+  final String? upgradeProductId;
   final AdService? ads;
 
   /// The approved paywall advertises a reference price and discount; while
@@ -109,13 +130,15 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
   static const storageKey = 'plus_entitlement_v1';
   static const _checkoutGrace = Duration(seconds: 10);
 
-  bool _active = false;
+  AccessTier _tier = AccessTier.free;
   PlusPurchaseProof? _proof;
   bool _loaded = false;
   Future<void>? _loading;
   bool _started = false;
   bool _storeAvailable = false;
   PlusProduct? _product;
+  PlusProduct? _liteProduct;
+  PlusProduct? _upgradeProduct;
   PlusCheckoutState _checkout = PlusCheckoutState.idle;
   PlusPurchaseOutcome? _lastOutcome;
   PlusRestoreResult? _lastRestore;
@@ -144,8 +167,12 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
   bool _disposed = false;
 
   @override
-  bool get isActive => _active;
+  AccessTier get tier => _tier;
+  @override
+  bool get isActive => _tier == AccessTier.plus;
   PlusProduct? get product => _product;
+  PlusProduct? get liteProduct => _liteProduct;
+  PlusProduct? get upgradeProduct => _upgradeProduct;
   PlusCheckoutState get checkout => _checkout;
   PlusPurchaseOutcome? get lastOutcome => _lastOutcome;
   PlusRestoreResult? get lastRestore => _lastRestore;
@@ -154,15 +181,35 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
   /// An acknowledgement is waiting for the next reconciliation.
   bool get acknowledgementPending => _ackPending;
 
-  /// Null when checkout may launch now.
-  PlusBlockReason? get checkoutBlockReason {
-    if (_active) return PlusBlockReason.alreadyActive;
+  /// Null when Plus checkout may launch now.
+  PlusBlockReason? get checkoutBlockReason =>
+      checkoutBlockReasonFor(AccessTier.plus);
+
+  PlusProduct? _productForTarget(AccessTier target) {
+    if (target == AccessTier.lite) return _liteProduct;
+    if (_tier == AccessTier.lite && _upgradeProduct != null) {
+      return _upgradeProduct;
+    }
+    return _product;
+  }
+
+  /// Null when checkout for [target] may launch now.
+  PlusBlockReason? checkoutBlockReasonFor(AccessTier target) {
+    if (target == AccessTier.free) return PlusBlockReason.productUnavailable;
+    if (target == AccessTier.plus && _tier == AccessTier.plus) {
+      return PlusBlockReason.alreadyActive;
+    }
+    if (target == AccessTier.lite && _tier != AccessTier.free) {
+      return PlusBlockReason.alreadyActive;
+    }
     if (_checkout != PlusCheckoutState.idle) return PlusBlockReason.inProgress;
     if (!_storeAvailable) return PlusBlockReason.storeUnavailable;
-    final product = _product;
-    if (product == null) return PlusBlockReason.productUnavailable;
+    final selectedProduct = _productForTarget(target);
+    if (selectedProduct == null) return PlusBlockReason.productUnavailable;
     if (!verifier.isConfigured) return PlusBlockReason.verifierNotConfigured;
-    if (requireSupportedSaleClaims && product.referencePrice == null) {
+    if (target == AccessTier.plus &&
+        requireSupportedSaleClaims &&
+        selectedProduct.referencePrice == null) {
       return PlusBlockReason.unsupportedSaleClaims;
     }
     if (ads?.presentation.value.fullscreenBusy ?? false) {
@@ -171,8 +218,19 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
     return null;
   }
 
+  AccessTier? _tierForProductId(String id) {
+    if (id == productId) return AccessTier.plus;
+    if (upgradeProductId != null && id == upgradeProductId) {
+      return AccessTier.plus;
+    }
+    if (liteProductId != null && id == liteProductId) {
+      return AccessTier.lite;
+    }
+    return null;
+  }
+
   /// Reads the persisted entitlement. Local and fast: run before first frame
-  /// so a Plus owner never sees an ad flash in.
+  /// so a paid owner never sees an ad flash in.
   Future<void> loadCached() {
     if (_loaded) return Future<void>.value();
     return _loading ??= _load();
@@ -184,13 +242,22 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
       final raw = prefs.getString(storageKey);
       if (raw != null && !_disposed) {
         final json = jsonDecode(raw);
-        if (json is Map && json['active'] == true) {
+        if (json is Map) {
           final proof = PlusPurchaseProof.fromJson(json['proof']);
+          final proofTier = proof == null
+              ? null
+              : _tierForProductId(proof.productId);
+          final storedTier = switch (json['tier']) {
+            'plus' => AccessTier.plus,
+            'lite' => AccessTier.lite,
+            _ => json['active'] == true ? AccessTier.plus : AccessTier.free,
+          };
           if (proof != null &&
-              proof.productId == productId &&
+              proofTier != null &&
+              storedTier != AccessTier.free &&
               (acceptDemoProofs || proof.source != plusDemoSource)) {
             _proof = proof;
-            _setActive(true);
+            _setTier(proofTier);
           }
         }
       }
@@ -240,6 +307,8 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
     } catch (_) {}
     if (_disposed) return;
     var product = _product;
+    var liteProduct = _liteProduct;
+    var upgradeProduct = _upgradeProduct;
     if (available) {
       try {
         product = await store.queryProduct(productId).timeout(storeTimeout);
@@ -247,27 +316,47 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
         // Keep the last genuine product; nothing is invented.
       }
       if (_disposed) return;
+      if (liteProductId != null) {
+        try {
+          liteProduct = await store
+              .queryProduct(liteProductId!)
+              .timeout(storeTimeout);
+        } catch (_) {}
+        if (_disposed) return;
+      }
+      if (upgradeProductId != null) {
+        try {
+          upgradeProduct = await store
+              .queryProduct(upgradeProductId!)
+              .timeout(storeTimeout);
+        } catch (_) {}
+        if (_disposed) return;
+      }
     }
     _storeAvailable = available;
     _product = product;
+    _liteProduct = liteProduct;
+    _upgradeProduct = upgradeProduct;
     _notify();
   }
 
-  /// Launches checkout. True only means the store sheet opened.
-  Future<bool> buy() async {
-    var reason = checkoutBlockReason;
+  /// Launches checkout for [target] (defaults to [AccessTier.plus]).
+  /// True only means the store sheet opened.
+  Future<bool> buy({AccessTier target = AccessTier.plus}) async {
+    var reason = checkoutBlockReasonFor(target);
     if (reason == PlusBlockReason.storeUnavailable ||
         reason == PlusBlockReason.productUnavailable) {
       // An explicit tap is a fair moment to retry discovery once.
       await refreshStore();
       if (_disposed) return false;
-      reason = checkoutBlockReason;
+      reason = checkoutBlockReasonFor(target);
     }
     if (reason != null) {
       _lastBlock = reason;
       _notify();
       return false;
     }
+    final selectedProduct = _productForTarget(target)!;
     // Store checkout is fullscreen: no ad or consent form may sit under it.
     if (!(ads?.claimFullscreen() ?? true)) {
       _lastBlock = PlusBlockReason.fullscreenBusy;
@@ -281,7 +370,7 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
     _notify();
     var launched = false;
     try {
-      launched = await store.buy(_product!).timeout(storeTimeout);
+      launched = await store.buy(selectedProduct).timeout(storeTimeout);
     } catch (_) {
       launched = false;
     }
@@ -292,6 +381,9 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
     }
     return launched;
   }
+
+  /// Convenience helper for launching Lite checkout.
+  Future<bool> buyLite() => buy(target: AccessTier.lite);
 
   /// Restores through the store account and revalidates what it returns,
   /// including purchases already granted. Grants only verified purchases.
@@ -314,7 +406,7 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
       result = PlusRestoreResult.failed;
     } else if (run.verdicts.contains(PlusVerdict.valid)) {
       result = PlusRestoreResult.restored;
-    } else if (_active) {
+    } else if (_tier != AccessTier.free) {
       // Previously verified access the store could not reconfirm right now.
       result = PlusRestoreResult.restored;
     } else if (run.verdicts.contains(PlusVerdict.unavailable)) {
@@ -407,7 +499,8 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
     _reconcileIncomplete =
         run.failed ||
         run.sawPending ||
-        (!_active && run.verdicts.contains(PlusVerdict.unavailable));
+        (_tier == AccessTier.free &&
+            run.verdicts.contains(PlusVerdict.unavailable));
     return run;
   }
 
@@ -415,7 +508,7 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
   /// purchase the store no longer lists). Runs on the update queue.
   Future<void> _recheckCachedProof() {
     final proof = _proof;
-    if (!_active || proof == null || !verifier.isConfigured) {
+    if (_tier == AccessTier.free || proof == null || !verifier.isConfigured) {
       return Future<void>.value();
     }
     final done = Completer<void>();
@@ -472,7 +565,8 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
       _notify();
       return;
     }
-    if (update.productId != productId) return;
+    final updateTier = _tierForProductId(update.productId);
+    if (updateTier == null) return;
     final checkoutResult =
         update.status != PlusPurchaseStatus.restored &&
         (_checkout == PlusCheckoutState.purchasing ||
@@ -485,7 +579,7 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
       case PlusPurchaseStatus.pending:
         // Never verified, granted or acknowledged until it completes.
         _currentReconcile?.sawPending = true;
-        if (!_active && checkoutResult) {
+        if (_tier.index < updateTier.index && checkoutResult) {
           _checkout = PlusCheckoutState.pending;
           _lastOutcome = PlusPurchaseOutcome.pending;
         }
@@ -497,9 +591,9 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
         await _acknowledge(update);
         if (update.error == PlusStoreError.alreadyOwned) _recoverOwned();
       case PlusPurchaseStatus.purchased:
-        await _deliver(update, revalidate: false);
+        await _deliver(update, targetTier: updateTier, revalidate: false);
       case PlusPurchaseStatus.restored:
-        await _deliver(update, revalidate: true);
+        await _deliver(update, targetTier: updateTier, revalidate: true);
     }
     _notify();
   }
@@ -533,6 +627,7 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
   /// purchase already granted.
   Future<void> _deliver(
     PlusPurchaseUpdate update, {
+    required AccessTier targetTier,
     required bool revalidate,
   }) async {
     final run = _currentReconcile;
@@ -543,7 +638,7 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
       return;
     }
     final delivered =
-        _active &&
+        _tier.index >= targetTier.index &&
         (_granted.contains(update.dedupeKey) ||
             _proof?.serverVerificationData == proof.serverVerificationData);
     if (delivered && !revalidate) {
@@ -562,9 +657,9 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
     switch (verdict) {
       case PlusVerdict.valid:
         _granted.add(update.dedupeKey);
-        if (!delivered) {
+        if (!delivered && targetTier.index >= _tier.index) {
           _proof = proof;
-          _setActive(true);
+          _setTier(targetTier);
           await _persist();
           if (_disposed) return;
         }
@@ -575,7 +670,7 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
           _endCheckout(PlusPurchaseOutcome.verified);
         }
       case PlusVerdict.revoked:
-        if (_active &&
+        if (_tier != AccessTier.free &&
             _proof?.serverVerificationData == proof.serverVerificationData) {
           await _revoke();
         }
@@ -619,7 +714,7 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
   }
 
   Future<void> _revoke() async {
-    _setActive(false);
+    _setTier(AccessTier.free);
     _proof = null;
     _granted.clear();
     await _persist();
@@ -632,7 +727,8 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
       await prefs.setString(
         storageKey,
         jsonEncode({
-          'active': _active,
+          'active': _tier == AccessTier.plus,
+          'tier': _tier.name,
           'proof': _proof?.toJson(),
           'updatedAtMs': _nowUtc().millisecondsSinceEpoch,
         }),
@@ -642,10 +738,10 @@ class PlusEntitlementController extends ChangeNotifier implements PlusAccess {
     }
   }
 
-  void _setActive(bool value) {
-    if (_disposed || _active == value) return;
-    _active = value;
-    ads?.setAdFree(value);
+  void _setTier(AccessTier value) {
+    if (_disposed || _tier == value) return;
+    _tier = value;
+    ads?.setAdFree(value != AccessTier.free);
     _notify();
   }
 

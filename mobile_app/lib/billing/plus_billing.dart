@@ -7,26 +7,52 @@ import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_interface.dart'
     show InAppPurchasePlatform;
 
-/// Build-time Plus configuration. Nothing here is a credential.
+/// Build-time Plus / Lite IAP configuration. Nothing here is a credential.
 class PlusBillingConfig {
-  const PlusBillingConfig({required this.productId});
+  const PlusBillingConfig({
+    required this.productId,
+    this.liteProductId = defaultLiteProductId,
+    this.upgradeProductId = defaultUpgradeProductId,
+  });
 
-  /// VIP / Plus UI and billing stay off across both debug and release builds
-  /// until `--dart-define=PLUS_ENABLED=true` is supplied. Pair with
+  /// VIP / Plus & Lite UI and billing stay enabled by default on `android_IAP`.
+  /// Pass `--dart-define=PLUS_ENABLED=false` to disable. Pair with
   /// `--dart-define=PLUS_DEMO_BILLING=true` in debug builds for demo billing.
-  static const plusEnabled = bool.fromEnvironment('PLUS_ENABLED');
+  static const plusEnabled = bool.fromEnvironment(
+    'PLUS_ENABLED',
+    defaultValue: true,
+  );
 
   /// `--dart-define=PLUS_PRODUCT_ID=...`: the one-time, non-consumable
-  /// product configured in Play Console. The default is a placeholder.
+  /// Plus product configured in Play Console.
   static const defaultProductId = String.fromEnvironment(
     'PLUS_PRODUCT_ID',
     defaultValue: 'astracue_plus_lifetime',
   );
 
-  static PlusBillingConfig fromEnvironment() =>
-      const PlusBillingConfig(productId: defaultProductId);
+  /// `--dart-define=LITE_PRODUCT_ID=...`: the one-time, non-consumable
+  /// Lite product configured in Play Console.
+  static const defaultLiteProductId = String.fromEnvironment(
+    'LITE_PRODUCT_ID',
+    defaultValue: 'astracue_lite_lifetime',
+  );
+
+  /// `--dart-define=PLUS_UPGRADE_PRODUCT_ID=...`: optional upgrade SKU for
+  /// existing Lite owners upgrading to Plus.
+  static const defaultUpgradeProductId = String.fromEnvironment(
+    'PLUS_UPGRADE_PRODUCT_ID',
+    defaultValue: 'astracue_lite_to_plus_upgrade',
+  );
+
+  static PlusBillingConfig fromEnvironment() => const PlusBillingConfig(
+    productId: defaultProductId,
+    liteProductId: defaultLiteProductId,
+    upgradeProductId: defaultUpgradeProductId,
+  );
 
   final String productId;
+  final String liteProductId;
+  final String upgradeProductId;
 }
 
 /// Store product information. [price] is the store's own formatted string;

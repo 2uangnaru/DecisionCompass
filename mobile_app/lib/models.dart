@@ -92,14 +92,41 @@ enum TimePeriod {
   morning((6, 12)),
   midday((12, 14)),
   afternoon((14, 18)),
-  evening((18, 24));
+  evening((18, 24)),
+  week(null),
+  month(null),
+  quarter(null),
+  year(null);
 
   const TimePeriod(this.localHours);
 
   /// Local-hour bounds `[start, end)`, mirroring the engine's `PERIODS` table
-  /// in `calculation-engine/src/time.js`. NOW has none: it is the instant of
-  /// the Reveal tap, so it can never be over.
+  /// in `calculation-engine/src/time.js`. NOW and macro horizons (week, month,
+  /// quarter, year) have none: they never expire intraday.
   final (int, int)? localHours;
+
+  bool get isMacroHorizon =>
+      this == TimePeriod.week ||
+      this == TimePeriod.month ||
+      this == TimePeriod.quarter ||
+      this == TimePeriod.year;
+
+  bool get isIntraday => !isMacroHorizon;
+
+  static const List<TimePeriod> intradayValues = <TimePeriod>[
+    TimePeriod.now,
+    TimePeriod.morning,
+    TimePeriod.midday,
+    TimePeriod.afternoon,
+    TimePeriod.evening,
+  ];
+
+  static const List<TimePeriod> macroValues = <TimePeriod>[
+    TimePeriod.week,
+    TimePeriod.month,
+    TimePeriod.quarter,
+    TimePeriod.year,
+  ];
 
   /// Whether this period is already fully behind the user at [localNow].
   ///

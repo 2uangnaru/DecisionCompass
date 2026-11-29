@@ -1210,6 +1210,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get compassPillarAnimal => '生肖地支';
+
+  @override
+  String get periodWeek => '本周';
+
+  @override
+  String get periodMonth => '本月';
+
+  @override
+  String get periodQuarter => '本季';
+
+  @override
+  String get periodYear => '今年';
+
+  @override
+  String get periodLongTermLabel => '长期';
+
+  @override
+  String get luckyTimesWeek => '本周运势最佳日';
+
+  @override
+  String get luckyTimesMonth => '本月运势最佳时段';
+
+  @override
+  String get luckyTimesQuarter => '本季关键佳期';
+
+  @override
+  String get luckyTimesYear => '今年运势高峰月';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -2417,6 +2444,33 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get compassPillarAnimal => '生肖地支';
+
+  @override
+  String get periodWeek => '本周';
+
+  @override
+  String get periodMonth => '本月';
+
+  @override
+  String get periodQuarter => '本季';
+
+  @override
+  String get periodYear => '今年';
+
+  @override
+  String get periodLongTermLabel => '长期';
+
+  @override
+  String get luckyTimesWeek => '本周运势最佳日';
+
+  @override
+  String get luckyTimesMonth => '本月运势最佳时段';
+
+  @override
+  String get luckyTimesQuarter => '本季关键佳期';
+
+  @override
+  String get luckyTimesYear => '今年运势高峰月';
 }
 
 /// The translations for Chinese, as used in China, using the Han script (`zh_Hans_CN`).
@@ -3624,4 +3678,31 @@ class AppLocalizationsZhHansCn extends AppLocalizationsZh {
 
   @override
   String get compassPillarAnimal => '生肖地支';
+
+  @override
+  String get periodWeek => '本周';
+
+  @override
+  String get periodMonth => '本月';
+
+  @override
+  String get periodQuarter => '本季';
+
+  @override
+  String get periodYear => '今年';
+
+  @override
+  String get periodLongTermLabel => '长期';
+
+  @override
+  String get luckyTimesWeek => '本周运势最佳日';
+
+  @override
+  String get luckyTimesMonth => '本月运势最佳时段';
+
+  @override
+  String get luckyTimesQuarter => '本季关键佳期';
+
+  @override
+  String get luckyTimesYear => '今年运势高峰月';
 }

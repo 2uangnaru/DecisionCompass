@@ -264,7 +264,7 @@ void main() {
     await tester.pump();
     await openSheet(tester, plus);
     expect(find.textContaining('US\$4.99'), findsWidgets);
-    await tester.tap(find.textContaining('US\$4.99').first);
+    await tester.tap(find.byKey(const Key('astracue_plus_sheet_cta')));
     await settle(tester);
     expect(store.buys, 0);
     expect(plus.lastBlock, PlusBlockReason.unsupportedSaleClaims);

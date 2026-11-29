@@ -64,16 +64,17 @@ class SharedPreferencesReadingQuotaController extends ChangeNotifier
   final int _freeDailyReadings;
   final int plusDailyReadings;
   final PlusAccess? plus;
-  bool get _plusActive => plus?.isActive ?? false;
+  bool get _hasSixDailyTurns => plus?.hasSixDailyTurns ?? false;
+  bool get _canSkipCooldown => plus?.canSkipCooldown ?? false;
 
   @override
   int get maxDailyFreeReadings =>
-      _plusActive ? plusDailyReadings : _freeDailyReadings;
+      _hasSixDailyTurns ? plusDailyReadings : _freeDailyReadings;
   final Duration cooldownDuration;
 
   /// The reading-energy recharge only; profile edits and periods keep theirs.
   bool _coolingDown(DateTime now) {
-    if (_plusActive || _lastReadingTime == null) return false;
+    if (_canSkipCooldown || _lastReadingTime == null) return false;
     return now.difference(_lastReadingTime!) < cooldownDuration;
   }
 

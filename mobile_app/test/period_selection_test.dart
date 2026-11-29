@@ -72,7 +72,7 @@ void main() {
 
       expect(find.byKey(const Key('ritual_period_selector')), findsOneWidget);
       expect(find.text('When are you considering it?'), findsOneWidget);
-      for (final period in TimePeriod.values) {
+      for (final period in TimePeriod.intradayValues) {
         expect(
           periodChip(period),
           findsOneWidget,
@@ -81,7 +81,7 @@ void main() {
       }
 
       expect(chipFor(tester, TimePeriod.now).selected, isTrue);
-      for (final period in TimePeriod.values.skip(1)) {
+      for (final period in TimePeriod.intradayValues.skip(1)) {
         expect(
           chipFor(tester, period).selected,
           isFalse,
@@ -226,8 +226,9 @@ void main() {
       clock = DateTime(2026, 9, 18, 10, 30);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump();
-      // Still running, but chip suffix is unified to 'Passed' across all languages.
-      expect(find.text('Morning · Passed'), findsOneWidget);
+      // Elapsed chip is muted grey & disabled without appending "· Passed".
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Morning · Passed'), findsNothing);
       expect(chipFor(tester, TimePeriod.morning).onSelected, isNull);
       // The selection falls back to NOW rather than to another named period.
       expect(chipFor(tester, TimePeriod.now).selected, isTrue);
@@ -316,7 +317,8 @@ void main() {
       await tester.pump();
 
       expect(chipFor(tester, TimePeriod.morning).onSelected, isNull);
-      expect(find.text('Morning · Passed'), findsOneWidget);
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Morning · Passed'), findsNothing);
       expect(chipFor(tester, TimePeriod.now).selected, isTrue);
       expect(
         find.text(
@@ -364,7 +366,8 @@ void main() {
           isNull,
           reason: '${label(period)} must be disabled once it is over',
         );
-        expect(find.text('${label(period)} · Passed'), findsOneWidget);
+        expect(find.text(label(period)), findsOneWidget);
+        expect(find.text('${label(period)} · Passed'), findsNothing);
       }
       for (final period in [
         TimePeriod.now,
@@ -430,12 +433,8 @@ void main() {
           isNotNull,
           reason: 'NOW must stay available at ${hour}h',
         );
-        // Evening runs to midnight, closing 90 minutes before that, like every
-        // other period, displaying Passed once closed.
-        expect(
-          find.text('Evening · Passed'),
-          hour == 23 ? findsOneWidget : findsNothing,
-        );
+        // Evening runs to midnight, closing 90 minutes before that, muted grey once closed.
+        expect(find.text('Evening · Passed'), findsNothing);
         expect(
           chipFor(tester, TimePeriod.evening).onSelected,
           hour == 23 ? isNull : isNotNull,
@@ -554,7 +553,9 @@ void main() {
             reason: 'missing at $size',
           );
         }
-        expect(find.text('Afternoon · Passed'), findsOneWidget);
+        expect(find.text('Afternoon'), findsOneWidget);
+        expect(find.text('Afternoon · Passed'), findsNothing);
+        expect(chipFor(tester, TimePeriod.afternoon).onSelected, isNull);
 
         await tester.tap(periodChip(TimePeriod.evening));
         await tester.pump();
@@ -593,7 +594,7 @@ void main() {
       await tester.pumpWidget(rig.app);
       await openRitual(tester);
 
-      for (final period in TimePeriod.values) {
+      for (final period in TimePeriod.intradayValues) {
         if (period == TimePeriod.now) continue;
         expect(
           chipFor(tester, period).onSelected,
@@ -617,7 +618,7 @@ void main() {
       // The zone arrives and every chip becomes answerable.
       await tester.pump(const Duration(seconds: 2));
       await tester.pump();
-      for (final period in TimePeriod.values) {
+      for (final period in TimePeriod.intradayValues) {
         expect(
           chipFor(tester, period).onSelected,
           isNotNull,

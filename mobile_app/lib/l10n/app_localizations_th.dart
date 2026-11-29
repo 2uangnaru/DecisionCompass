@@ -1355,4 +1355,31 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get compassPillarAnimal => 'ปีนักษัตร';
+
+  @override
+  String get periodWeek => 'สัปดาห์';
+
+  @override
+  String get periodMonth => 'เดือน';
+
+  @override
+  String get periodQuarter => 'ไตรมาส';
+
+  @override
+  String get periodYear => 'ปี';
+
+  @override
+  String get periodLongTermLabel => 'ระยะยาว';
+
+  @override
+  String get luckyTimesWeek => 'วันที่โดดเด่นที่สุดในสัปดาห์นี้';
+
+  @override
+  String get luckyTimesMonth => 'ช่วงเวลาที่โดดเด่นที่สุดในเดือนนี้';
+
+  @override
+  String get luckyTimesQuarter => 'ช่วงเด่นที่สุดในไตรมาสนี้';
+
+  @override
+  String get luckyTimesYear => 'เดือนที่โดดเด่นที่สุดในปีนี้';
 }

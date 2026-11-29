@@ -388,5 +388,14 @@
   "compassPillarVedic": "吠陀月宿",
   "compassPillarLifePath": "生命灵数",
   "compassPillarElement": "五行本命",
-  "compassPillarAnimal": "生肖地支"
+  "compassPillarAnimal": "生肖地支",
+  "periodWeek": "本周",
+  "periodMonth": "本月",
+  "periodQuarter": "本季",
+  "periodYear": "今年",
+  "periodLongTermLabel": "长期",
+  "luckyTimesWeek": "本周运势最佳日",
+  "luckyTimesMonth": "本月运势最佳时段",
+  "luckyTimesQuarter": "本季关键佳期",
+  "luckyTimesYear": "今年运势高峰月"
 }

@@ -538,5 +538,14 @@
   "compassPillarVedic": "VEDIC MOON",
   "compassPillarLifePath": "LIFE PATH",
   "compassPillarElement": "ELEMENT",
-  "compassPillarAnimal": "EARTHLY BRANCH"
+  "compassPillarAnimal": "EARTHLY BRANCH",
+  "periodWeek": "Week",
+  "periodMonth": "Month",
+  "periodQuarter": "Quarter",
+  "periodYear": "Year",
+  "periodLongTermLabel": "LONG-TERM",
+  "luckyTimesWeek": "Strongest days this week",
+  "luckyTimesMonth": "Strongest windows this month",
+  "luckyTimesQuarter": "Peak periods this quarter",
+  "luckyTimesYear": "Peak months this year"
 }

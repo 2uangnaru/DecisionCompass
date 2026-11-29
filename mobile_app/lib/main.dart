@@ -8,7 +8,8 @@ import 'package:flutter/foundation.dart'
         TargetPlatform,
         defaultTargetPlatform;
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:flutter/services.dart' show MethodChannel, rootBundle;
+import 'package:flutter/services.dart'
+    show DeviceOrientation, MethodChannel, SystemChrome, rootBundle;
 
 import 'app.dart';
 import 'analytics/analytics_service.dart';
@@ -46,6 +47,9 @@ import 'services/network_guard.dart';
 /// services. The symbolic calculation never does.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+  ]);
   _registerFontLicenses();
 
   // Shared with `EngineDailyBriefProvider` below, so Home's ambient preview
@@ -84,6 +88,8 @@ Future<void> main() async {
               ? const DemoPlusVerifier()
               : plusVerifierFor(plusConfig),
           productId: plusConfig.productId,
+          liteProductId: plusConfig.liteProductId,
+          upgradeProductId: plusConfig.upgradeProductId,
           ads: adService,
           // The approved CTA's reference price and discount are preview copy; the
           // store build stays blocked on them until real offer data exists.

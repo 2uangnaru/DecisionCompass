@@ -311,8 +311,8 @@ class _ResultPageState extends State<ResultPage>
       locked = widget.autoSave && widget.billableResult
           ? await locks.admit(_guidanceKey)
           : await locks.isLocked(_guidanceKey);
-      // Plus bypasses the gate; the reading stays open after a revocation.
-      if (locked && widget.dependencies.plusActive) {
+      // Lite & Plus bypass the ad gate; the reading stays open after revocation.
+      if (locked && widget.dependencies.adFreeActive) {
         await locks.unlock(_guidanceKey);
         locked = false;
       }
@@ -324,7 +324,7 @@ class _ResultPageState extends State<ResultPage>
 
   void _onPlusChanged() {
     if (!mounted) return;
-    if (widget.dependencies.plusActive && _guidanceLocked == true) {
+    if (widget.dependencies.adFreeActive && _guidanceLocked == true) {
       unawaited(_resolveGuidanceLock());
     }
     setState(() {});
@@ -373,6 +373,7 @@ class _ResultPageState extends State<ResultPage>
       quota: widget.dependencies.quotaManager,
       nowLocal: widget.dependencies.nowLocal(),
       isPlusActiveOverride: widget.dependencies.plusActive,
+      accessTierOverride: widget.dependencies.accessTier,
     );
   }
 
@@ -564,14 +565,24 @@ class _ResultPageState extends State<ResultPage>
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.09),
+                    color: _period.isMacroHorizon
+                        ? CompassColors.gold.withValues(alpha: 0.14)
+                        : Colors.white.withValues(alpha: 0.09),
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: Colors.white24),
+                    border: Border.all(
+                      color: _period.isMacroHorizon
+                          ? CompassColors.gold.withValues(alpha: 0.65)
+                          : Colors.white24,
+                    ),
                   ),
                   child: Text(
-                    category,
+                    _period.isMacroHorizon
+                        ? '✦ $category · ${periodLabel(l10n, _period)}'
+                        : category,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Colors.white,
+                      color: _period.isMacroHorizon
+                          ? const Color(0xFFFFE8A3)
+                          : Colors.white,
                       letterSpacing: trackingFor(context, 0.9),
                     ),
                   ),
@@ -621,8 +632,10 @@ class _ResultPageState extends State<ResultPage>
                     locale: widget.dependencies.localeController.locale,
                     reading: reading,
                   ),
-                  blurred: _currentEnergySnapshot().isPlusActive ? false : (_guidanceLocked != false),
-                  onWatchAd: _currentEnergySnapshot().isPlusActive
+                  blurred: _currentEnergySnapshot().isAdFree
+                      ? false
+                      : (_guidanceLocked != false),
+                  onWatchAd: _currentEnergySnapshot().isAdFree
                       ? null
                       : (_guidanceLocked == true ? _watchAdForGuidance : null),
                 ),
@@ -1242,6 +1255,42 @@ class _LuckyWindows extends StatelessWidget {
     );
   }
 
+  static DateTime? _localCalendarDate(String localIso) {
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(localIso);
+    if (match == null) return null;
+    return DateTime(
+      int.parse(match.group(1)!),
+      int.parse(match.group(2)!),
+      int.parse(match.group(3)!),
+    );
+  }
+
+  String _windowRangeText(String localeName, engine.LuckyWindow window) {
+    if (!period.isMacroHorizon) {
+      return '${_clock(localeName, window.startLocal)} – '
+          '${_clock(localeName, window.endLocal)}';
+    }
+    final start = _localCalendarDate(window.startLocal);
+    final end = _localCalendarDate(window.endLocal);
+    if (start == null) {
+      return '${_clock(localeName, window.startLocal)} – '
+          '${_clock(localeName, window.endLocal)}';
+    }
+    return switch (period) {
+      TimePeriod.week => formatWeekdayShortDate(localeName, start),
+      TimePeriod.year => formatMonthYear(localeName, start),
+      TimePeriod.month || TimePeriod.quarter => end == null ||
+              (start.year == end.year &&
+                  start.month == end.month &&
+                  start.day == end.day)
+          ? formatShortDate(localeName, start)
+          : '${formatShortDate(localeName, start)} – '
+                '${formatShortDate(localeName, end)}',
+      _ => '${_clock(localeName, window.startLocal)} – '
+          '${_clock(localeName, window.endLocal)}',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1282,15 +1331,14 @@ class _LuckyWindows extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(
-                            '${_clock(localeName, window.startLocal)} – '
-                            '${_clock(localeName, window.endLocal)}',
-                          ),
+                          child: Text(_windowRangeText(localeName, window)),
                         ),
                         Text(
                           '${formatWholeNumber(localeName, window.score.round())}%',
-                          style: const TextStyle(
-                            color: CompassColors.blueLight,
+                          style: TextStyle(
+                            color: period.isMacroHorizon
+                                ? const Color(0xFFFFE8A3)
+                                : CompassColors.blueLight,
                             fontWeight: FontWeight.w700,
                           ),
                         ),

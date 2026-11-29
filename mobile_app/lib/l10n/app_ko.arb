@@ -388,5 +388,14 @@
   "compassPillarVedic": "베다 성수",
   "compassPillarLifePath": "운명수",
   "compassPillarElement": "오행본명",
-  "compassPillarAnimal": "지지 동물"
+  "compassPillarAnimal": "지지 동물",
+  "periodWeek": "이번 주",
+  "periodMonth": "이번 달",
+  "periodQuarter": "분기",
+  "periodYear": "올해",
+  "periodLongTermLabel": "장기",
+  "luckyTimesWeek": "이번 주 가장 좋은 날",
+  "luckyTimesMonth": "이번 달 가장 좋은 시기",
+  "luckyTimesQuarter": "이번 분기 핵심 시기",
+  "luckyTimesYear": "올해 가장 빛나는 달"
 }

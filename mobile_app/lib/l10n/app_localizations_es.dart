@@ -1370,4 +1370,31 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get compassPillarAnimal => 'SIGNO ORIENTAL';
+
+  @override
+  String get periodWeek => 'Semana';
+
+  @override
+  String get periodMonth => 'Mes';
+
+  @override
+  String get periodQuarter => 'Trimestre';
+
+  @override
+  String get periodYear => 'Año';
+
+  @override
+  String get periodLongTermLabel => 'LARGO PLAZO';
+
+  @override
+  String get luckyTimesWeek => 'Días más favorables de esta semana';
+
+  @override
+  String get luckyTimesMonth => 'Etapas más favorables de este mes';
+
+  @override
+  String get luckyTimesQuarter => 'Periodos clave de este trimestre';
+
+  @override
+  String get luckyTimesYear => 'Meses más destacados de este año';
 }

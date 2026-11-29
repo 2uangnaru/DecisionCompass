@@ -206,10 +206,10 @@ void main() {
   );
 
   test(
-    'PlusBillingConfig disables VIP by default even if PLUS_DEMO_BILLING=true',
+    'PlusBillingConfig enables VIP by default and gates demo billing on plusEnabled',
     () {
-      expect(PlusBillingConfig.plusEnabled, isFalse);
-      expect(effectiveDemoPlusBilling(demoBilling: true), isFalse);
+      expect(PlusBillingConfig.plusEnabled, isTrue);
+      expect(effectiveDemoPlusBilling(plusEnabled: false, demoBilling: true), isFalse);
       expect(
         effectiveDemoPlusBilling(plusEnabled: true, demoBilling: true),
         isTrue,

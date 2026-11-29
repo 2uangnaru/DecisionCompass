@@ -388,9 +388,13 @@ class _HistoryRow extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                categoryLabel(l10n, reading.category),
+                reading.period.isMacroHorizon
+                    ? '${categoryLabel(l10n, reading.category)} · ${periodLabel(l10n, fromEnginePeriod(reading.period))}'
+                    : categoryLabel(l10n, reading.category),
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: CompassColors.secondary,
+                  color: reading.period.isMacroHorizon
+                      ? CompassColors.gold
+                      : CompassColors.secondary,
                   fontWeight: FontWeight.w500,
                 ),
               ),

@@ -23,6 +23,8 @@ class CosmicTimeAnchor {
     required this.lean,
     required this.heritageZone,
     this.dayText,
+    this.monthText,
+    this.yearText,
     this.officerText,
     this.elementText,
     this.moonPhaseText,
@@ -37,6 +39,8 @@ class CosmicTimeAnchor {
   final HeritageZone heritageZone;
 
   final String? dayText;
+  final String? monthText;
+  final String? yearText;
   final String? officerText;
   final String? elementText;
   final String? moonPhaseText;
@@ -73,6 +77,10 @@ class CosmicTimeAnchor {
       TimePeriod.afternoon => 'Trong buổi chiều',
       TimePeriod.evening => 'Vào buổi tối',
       TimePeriod.now => 'Vào thời điểm',
+      TimePeriod.week => 'Trong tuần này',
+      TimePeriod.month => 'Trong tháng này',
+      TimePeriod.quarter => 'Xuyên suốt quý này',
+      TimePeriod.year => 'Trong năm nay',
     };
 
     final cat = switch (category) {
@@ -85,20 +93,28 @@ class CosmicTimeAnchor {
       ReadingCategory.other => 'với băn khoăn của bạn',
     };
 
-    final transit = (dayText != null && officerText != null)
-        ? 'ngày $dayText (Trực $officerText)'
-        : 'hôm nay';
+    final transit = switch (period) {
+      TimePeriod.month => monthText != null ? 'thuộc tháng $monthText' : 'theo chu kỳ tháng',
+      TimePeriod.quarter => monthText != null ? 'qua tiết khí tháng $monthText' : 'theo chu kỳ mùa quý',
+      TimePeriod.year => yearText != null ? 'dưới lưu niên $yearText' : 'theo chu kỳ lưu niên',
+      TimePeriod.week => (dayText != null && officerText != null)
+          ? 'khởi nhịp từ ngày $dayText (Trực $officerText)'
+          : 'theo nhịp tuần hiện tại',
+      _ => (dayText != null && officerText != null)
+          ? 'ngày $dayText (Trực $officerText)'
+          : 'hôm nay',
+    };
 
     final interaction = switch (lean) {
       CosmicLean.first => elementText != null
           ? 'thời vận tương sinh nâng đỡ bản mệnh $elementText của bạn rất thuận lợi'
-          : 'thời vận ngày này rất thuận lợi để nâng đỡ các dự định của bạn',
+          : 'thời vận giai đoạn này rất thuận lợi để nâng đỡ các dự định của bạn',
       CosmicLean.second => elementText != null
           ? 'khí tiết nhắc nhở bản mệnh $elementText của bạn nên giữ sự điềm tĩnh và thận trọng'
-          : 'khí tiết ngày này nhắc nhở bạn nên giữ sự điềm tĩnh và thận trọng',
+          : 'khí tiết giai đoạn này nhắc nhở bạn nên giữ sự điềm tĩnh và thận trọng',
       CosmicLean.balanced => elementText != null
           ? 'thời vận và bản mệnh $elementText của bạn đang ở trạng thái quân bình cần sự lắng lại'
-          : 'thời vận ngày này đang ở trạng thái quân bình cần thêm khoảng lặng',
+          : 'thời vận giai đoạn này đang ở trạng thái quân bình cần thêm khoảng lặng',
     };
 
     return '$pfx $transit, $cat, $interaction.';
@@ -111,6 +127,10 @@ class CosmicTimeAnchor {
       TimePeriod.afternoon => 'This afternoon',
       TimePeriod.evening => 'This evening',
       TimePeriod.now => 'At this moment',
+      TimePeriod.week => 'This week',
+      TimePeriod.month => 'This month',
+      TimePeriod.quarter => 'This quarter',
+      TimePeriod.year => 'This year',
     };
 
     final cat = switch (category) {
@@ -124,9 +144,14 @@ class CosmicTimeAnchor {
     };
 
     if (heritageZone == HeritageZone.eastern) {
-      final transit = (dayText != null && officerText != null)
-          ? 'on this $dayText ($officerText Officer)'
-          : 'in current cosmic timing';
+      final transit = switch (period) {
+        TimePeriod.month => monthText != null ? 'during this $monthText' : 'in this monthly cycle',
+        TimePeriod.quarter => monthText != null ? 'across the seasonal flow of $monthText' : 'across this seasonal quarter',
+        TimePeriod.year => yearText != null ? 'under this $yearText' : 'across this annual cycle',
+        _ => (dayText != null && officerText != null)
+            ? 'on this $dayText ($officerText Officer)'
+            : 'in current cosmic timing',
+      };
       final interaction = switch (lean) {
         CosmicLean.first => elementText != null
             ? 'the transit harmoniously supports your $elementText element nature'
@@ -179,6 +204,10 @@ class CosmicTimeAnchor {
       TimePeriod.afternoon => 'Esta tarde',
       TimePeriod.evening => 'Esta noche',
       TimePeriod.now => 'En este momento',
+      TimePeriod.week => 'Esta semana',
+      TimePeriod.month => 'Este mes',
+      TimePeriod.quarter => 'Este trimestre',
+      TimePeriod.year => 'Este año',
     };
 
     final cat = switch (category) {
@@ -215,6 +244,10 @@ class CosmicTimeAnchor {
       TimePeriod.afternoon => '午后',
       TimePeriod.evening => '傍晚',
       TimePeriod.now => '此时',
+      TimePeriod.week => '本周',
+      TimePeriod.month => '本月',
+      TimePeriod.quarter => '本季',
+      TimePeriod.year => '今年',
     };
 
     final cat = switch (category) {
@@ -227,9 +260,14 @@ class CosmicTimeAnchor {
       ReadingCategory.other => '就当前考量而言',
     };
 
-    final transit = (dayText != null && officerText != null)
-        ? '$dayText（$officerText）'
-        : '';
+    final transit = switch (period) {
+      TimePeriod.month => monthText != null ? '$monthText期间' : '',
+      TimePeriod.quarter => monthText != null ? '$monthText节气转换之际' : '',
+      TimePeriod.year => yearText != null ? '流年$yearText' : '',
+      _ => (dayText != null && officerText != null)
+          ? '$dayText（$officerText）'
+          : '',
+    };
 
     final interaction = switch (lean) {
       CosmicLean.first => elementText != null
@@ -253,6 +291,10 @@ class CosmicTimeAnchor {
       TimePeriod.afternoon => '午後の時間帯',
       TimePeriod.evening => '夜の時間帯',
       TimePeriod.now => '現在の時節',
+      TimePeriod.week => '今週の流れ',
+      TimePeriod.month => '今月の巡り',
+      TimePeriod.quarter => '今四半期の流れ',
+      TimePeriod.year => '今年の巡り',
     };
 
     final cat = switch (category) {
@@ -265,9 +307,14 @@ class CosmicTimeAnchor {
       ReadingCategory.other => 'この問いかけにおいて',
     };
 
-    final transit = (dayText != null && officerText != null)
-        ? '$dayText（$officerText）の'
-        : '';
+    final transit = switch (period) {
+      TimePeriod.month => monthText != null ? '$monthTextの' : '',
+      TimePeriod.quarter => monthText != null ? '$monthTextの節気を通じた' : '',
+      TimePeriod.year => yearText != null ? '$yearTextの' : '',
+      _ => (dayText != null && officerText != null)
+          ? '$dayText（$officerText）の'
+          : '',
+    };
 
     final interaction = switch (lean) {
       CosmicLean.first => elementText != null
@@ -291,6 +338,10 @@ class CosmicTimeAnchor {
       TimePeriod.afternoon => '오후 시간',
       TimePeriod.evening => '저녁 시간',
       TimePeriod.now => '지금의 흐름',
+      TimePeriod.week => '이번 주 흐름',
+      TimePeriod.month => '이번 달 흐름',
+      TimePeriod.quarter => '이번 분기 흐름',
+      TimePeriod.year => '올해의 흐름',
     };
 
     final cat = switch (category) {
@@ -303,9 +354,14 @@ class CosmicTimeAnchor {
       ReadingCategory.other => '현재 마주한 사안에서',
     };
 
-    final transit = (dayText != null && officerText != null)
-        ? '$dayText($officerText) '
-        : '';
+    final transit = switch (period) {
+      TimePeriod.month => monthText != null ? '$monthText ' : '',
+      TimePeriod.quarter => monthText != null ? '$monthText 절기의 ' : '',
+      TimePeriod.year => yearText != null ? '$yearText ' : '',
+      _ => (dayText != null && officerText != null)
+          ? '$dayText($officerText) '
+          : '',
+    };
 
     final interaction = switch (lean) {
       CosmicLean.first => elementText != null
@@ -329,6 +385,10 @@ class CosmicTimeAnchor {
       TimePeriod.afternoon => 'ในช่วงบ่ายวันนี้',
       TimePeriod.evening => 'ในช่วงค่ำวันนี้',
       TimePeriod.now => 'ในเวลานี้',
+      TimePeriod.week => 'ในสัปดาห์นี้',
+      TimePeriod.month => 'ในเดือนนี้',
+      TimePeriod.quarter => 'ตลอดไตรมาสนี้',
+      TimePeriod.year => 'ในปีนี้',
     };
 
     final cat = switch (category) {
@@ -367,6 +427,10 @@ class CosmicTimeAnchor {
       TimePeriod.afternoon => 'अपराह्न के समय',
       TimePeriod.evening => 'शाम के समय',
       TimePeriod.now => 'इस समय',
+      TimePeriod.week => 'इस सप्ताह के दौरान',
+      TimePeriod.month => 'इस माह के दौरान',
+      TimePeriod.quarter => 'इस तिमाही के दौरान',
+      TimePeriod.year => 'इस वर्ष के दौरान',
     };
 
     final cat = switch (category) {
@@ -414,6 +478,8 @@ CosmicTimeAnchor extractCosmicAnchor({
   final heritage = _resolveHeritageZone(locale, birthCountryCode);
 
   String? dayText;
+  String? monthText;
+  String? yearText;
   String? officerText;
   String? elementText;
   String? moonPhaseText;
@@ -432,6 +498,18 @@ CosmicTimeAnchor extractCosmicAnchor({
       final officerId = alm.diagnostics['officer'] as String? ?? 'open';
 
       dayText = _localizeDayText(locale, heritage, cal.day.stem, cal.day.branch);
+      monthText = _localizeMonthText(
+        locale,
+        heritage,
+        cal.month.stem,
+        cal.month.branch,
+      );
+      yearText = _localizeYearText(
+        locale,
+        heritage,
+        cal.year.stem,
+        cal.year.branch,
+      );
       officerText = _localizeOfficer(locale, heritage, officerId);
 
       // Astronomy & Moon phase
@@ -473,6 +551,8 @@ CosmicTimeAnchor extractCosmicAnchor({
     lean: lean,
     heritageZone: heritage,
     dayText: dayText,
+    monthText: monthText,
+    yearText: yearText,
     officerText: officerText,
     elementText: elementText,
     moonPhaseText: moonPhaseText,
@@ -557,6 +637,50 @@ String _localizeDayText(AppLocale locale, HeritageZone heritage, int stem, int b
         return '${_stemElementsEn[s]}-${_branchAnimalsEn[b]} day';
       }
       return 'favorable day';
+    default:
+      return '${_stemsVi[s]} ${_branchesVi[b]}';
+  }
+}
+
+String _localizeMonthText(AppLocale locale, HeritageZone heritage, int stem, int branch) {
+  final s = stem % 10;
+  final b = branch % 12;
+  switch (locale) {
+    case AppLocale.vietnamese:
+      return '${_stemsVi[s]} ${_branchesVi[b]}';
+    case AppLocale.simplifiedChinese:
+      return '${_stemsZh[s]}${_branchesZh[b]}月';
+    case AppLocale.japanese:
+      return '${_stemsZh[s]}${_branchesZh[b]}の月';
+    case AppLocale.korean:
+      return '${_stemsKo[s]}${_branchesKo[b]}월';
+    case AppLocale.english:
+      if (heritage == HeritageZone.eastern) {
+        return '${_stemElementsEn[s]}-${_branchAnimalsEn[b]} month';
+      }
+      return 'monthly cycle';
+    default:
+      return '${_stemsVi[s]} ${_branchesVi[b]}';
+  }
+}
+
+String _localizeYearText(AppLocale locale, HeritageZone heritage, int stem, int branch) {
+  final s = stem % 10;
+  final b = branch % 12;
+  switch (locale) {
+    case AppLocale.vietnamese:
+      return '${_stemsVi[s]} ${_branchesVi[b]}';
+    case AppLocale.simplifiedChinese:
+      return '${_stemsZh[s]}${_branchesZh[b]}年';
+    case AppLocale.japanese:
+      return '${_stemsZh[s]}${_branchesZh[b]}の年';
+    case AppLocale.korean:
+      return '${_stemsKo[s]}${_branchesKo[b]}년';
+    case AppLocale.english:
+      if (heritage == HeritageZone.eastern) {
+        return '${_stemElementsEn[s]}-${_branchAnimalsEn[b]} year';
+      }
+      return 'annual cycle';
     default:
       return '${_stemsVi[s]} ${_branchesVi[b]}';
   }

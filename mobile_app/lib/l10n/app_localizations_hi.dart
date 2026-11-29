@@ -1366,6 +1366,33 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get compassPillarAnimal => 'राशि चक्र';
+
+  @override
+  String get periodWeek => 'सप्ताह';
+
+  @override
+  String get periodMonth => 'माह';
+
+  @override
+  String get periodQuarter => 'तिमाही';
+
+  @override
+  String get periodYear => 'वर्ष';
+
+  @override
+  String get periodLongTermLabel => 'दीर्घकालिक';
+
+  @override
+  String get luckyTimesWeek => 'इस सप्ताह के सबसे अनुकूल दिन';
+
+  @override
+  String get luckyTimesMonth => 'इस माह के सबसे अनुकूल चरण';
+
+  @override
+  String get luckyTimesQuarter => 'इस तिमाही के प्रमुख कालखंड';
+
+  @override
+  String get luckyTimesYear => 'इस वर्ष के सबसे अनुकूल महीने';
 }
 
 /// The translations for Hindi, as used in India (`hi_IN`).
@@ -2729,4 +2756,31 @@ class AppLocalizationsHiIn extends AppLocalizationsHi {
 
   @override
   String get compassPillarAnimal => 'राशि चक्र';
+
+  @override
+  String get periodWeek => 'सप्ताह';
+
+  @override
+  String get periodMonth => 'माह';
+
+  @override
+  String get periodQuarter => 'तिमाही';
+
+  @override
+  String get periodYear => 'वर्ष';
+
+  @override
+  String get periodLongTermLabel => 'दीर्घकालिक';
+
+  @override
+  String get luckyTimesWeek => 'इस सप्ताह के सबसे अनुकूल दिन';
+
+  @override
+  String get luckyTimesMonth => 'इस माह के सबसे अनुकूल चरण';
+
+  @override
+  String get luckyTimesQuarter => 'इस तिमाही के प्रमुख कालखंड';
+
+  @override
+  String get luckyTimesYear => 'इस वर्ष के सबसे अनुकूल महीने';
 }

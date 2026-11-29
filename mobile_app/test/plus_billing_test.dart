@@ -137,11 +137,18 @@ class RecordingAds extends NoOpAdService {
 }
 
 class FakePlusAccess extends ChangeNotifier implements PlusAccess {
-  bool _active = false;
+  AccessTier _tier = AccessTier.free;
   @override
-  bool get isActive => _active;
+  AccessTier get tier => _tier;
+  @override
+  bool get isActive => _tier == AccessTier.plus;
   set active(bool value) {
-    _active = value;
+    _tier = value ? AccessTier.plus : AccessTier.free;
+    notifyListeners();
+  }
+
+  set accessTier(AccessTier value) {
+    _tier = value;
     notifyListeners();
   }
 }

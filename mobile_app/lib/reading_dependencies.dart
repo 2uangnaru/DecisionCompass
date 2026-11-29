@@ -78,10 +78,17 @@ class ReadingDependencies {
   /// Null (tests, previews) never locks Action Guidance.
   final GuidanceLockStore? guidanceLocks;
 
-  /// The single Plus entitlement source. Null (tests, previews) is never
+  /// The single Plus / Lite entitlement source. Null (tests, previews) is never
   /// active and cannot check out.
   final PlusEntitlementController? plus;
-  bool get plusActive => plusEnabled && (plus?.isActive ?? false);
+  AccessTier get accessTier =>
+      plusEnabled ? (plus?.tier ?? AccessTier.free) : AccessTier.free;
+  bool get plusActive => accessTier == AccessTier.plus;
+  bool get liteActive => accessTier == AccessTier.lite;
+  bool get adFreeActive => accessTier != AccessTier.free;
+  bool get skipCooldownActive => accessTier != AccessTier.free;
+  bool get canViewWeekAndMonth => accessTier != AccessTier.free;
+  bool get canViewQuarterAndYear => accessTier == AccessTier.plus;
 
   /// Remembers whether the first-time Reveal orb hand tutorial was dismissed.
   final RitualTutStore? ritualTutStore;

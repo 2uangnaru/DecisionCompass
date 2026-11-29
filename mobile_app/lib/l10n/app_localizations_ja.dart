@@ -1240,4 +1240,31 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get compassPillarAnimal => '十二支';
+
+  @override
+  String get periodWeek => '今週';
+
+  @override
+  String get periodMonth => '今月';
+
+  @override
+  String get periodQuarter => '四半期';
+
+  @override
+  String get periodYear => '今年';
+
+  @override
+  String get periodLongTermLabel => '長期';
+
+  @override
+  String get luckyTimesWeek => '今週の好調な日';
+
+  @override
+  String get luckyTimesMonth => '今月の好調な期間';
+
+  @override
+  String get luckyTimesQuarter => '今四半期の好機';
+
+  @override
+  String get luckyTimesYear => '今年の好調な月';
 }

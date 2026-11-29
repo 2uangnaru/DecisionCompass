@@ -1364,4 +1364,31 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get compassPillarAnimal => 'ĐỊA CHI';
+
+  @override
+  String get periodWeek => 'Tuần';
+
+  @override
+  String get periodMonth => 'Tháng';
+
+  @override
+  String get periodQuarter => 'Quý';
+
+  @override
+  String get periodYear => 'Năm';
+
+  @override
+  String get periodLongTermLabel => 'DÀI HẠN';
+
+  @override
+  String get luckyTimesWeek => 'Những ngày vượng nhất tuần này';
+
+  @override
+  String get luckyTimesMonth => 'Giai đoạn vượng nhất tháng này';
+
+  @override
+  String get luckyTimesQuarter => 'Nhịp vượng nhất quý này';
+
+  @override
+  String get luckyTimesYear => 'Những tháng đỉnh cao năm nay';
 }

@@ -404,7 +404,11 @@ class ReadingCalculator {
     }
 
     final segments = segmentsForDay(now, zone, extra);
-    final selected = periodSegments(segments, now, period);
+    final isMacro =
+        period == 'week' ||
+        period == 'month' ||
+        period == 'quarter' ||
+        period == 'year';
 
     final warnings = <String>[
       if (_birth.status != 'exact') _birth.status,
@@ -449,6 +453,23 @@ class ReadingCalculator {
         'category': category,
       },
     };
+
+    if (isMacro) {
+      return _calculateMacroHorizon(
+        base: base,
+        now: now,
+        zone: zone,
+        period: period,
+        mode: mode,
+        category: category,
+        segments: segments,
+        resolvedProviders: resolvedProviders,
+        diagnostics: diagnostics,
+        probeAllSignals: probeAllSignals,
+      );
+    }
+
+    final selected = periodSegments(segments, now, period);
 
     if (selected.isEmpty) {
       return <String, Object?>{
@@ -689,6 +710,325 @@ class ReadingCalculator {
             'durationSeconds': jsNumber(duration(e.segment)),
             'modules': _moduleSummary(e.value.modules, diagnostics, category),
           },
+      ],
+      'monetizationHandledByApp': true,
+    };
+  }
+
+  /// Evaluates a long-term macro horizon (`week`, `month`, `quarter`, `year`)
+  /// deterministically on-device by sampling representative local noon anchors
+  /// across the horizon's sub-windows and aggregating signals + peak windows.
+  Map<String, Object?> _calculateMacroHorizon({
+    required Map<String, Object?> base,
+    required double now,
+    required String zone,
+    required String period,
+    required String mode,
+    required String category,
+    required List<DaySegment> segments,
+    required Map<String, String> resolvedProviders,
+    required bool diagnostics,
+    required bool probeAllSignals,
+  }) {
+    String fmtDate(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-'
+        '${d.month.toString().padLeft(2, '0')}-'
+        '${d.day.toString().padLeft(2, '0')}';
+
+    final localNow = localAt(now, zone);
+    final todayUtc = DateTime.utc(localNow.year, localNow.month, localNow.day);
+
+    final String horizonId;
+    final subWindows =
+        <({String startDate, String endDate, List<String> sampleDates})>[];
+
+    if (period == 'week') {
+      final mondayOffset = -(todayUtc.weekday - 1);
+      final monday = todayUtc.add(Duration(days: mondayOffset));
+      final sunday = monday.add(const Duration(days: 6));
+      horizonId = '${fmtDate(monday)}..${fmtDate(sunday)}';
+      for (var i = 0; i < 7; i++) {
+        final d = fmtDate(monday.add(Duration(days: i)));
+        subWindows.add((startDate: d, endDate: d, sampleDates: [d]));
+      }
+    } else if (period == 'month') {
+      final y = localNow.year;
+      final m = localNow.month;
+      final lastDay = DateTime.utc(y, m + 1, 0).day;
+      horizonId = '$y-${m.toString().padLeft(2, '0')}';
+      final bounds = <(int, int)>[
+        (1, 7),
+        (8, 14),
+        (15, 21),
+        (22, lastDay),
+      ];
+      for (final (s, e) in bounds) {
+        final sDate = fmtDate(DateTime.utc(y, m, s));
+        final eDate = fmtDate(DateTime.utc(y, m, e));
+        final mid1 = fmtDate(DateTime.utc(y, m, (s + 1).clamp(s, e)));
+        final mid2 = fmtDate(DateTime.utc(y, m, (e - 1).clamp(s, e)));
+        subWindows.add((
+          startDate: sDate,
+          endDate: eDate,
+          sampleDates: mid1 == mid2 ? [mid1] : [mid1, mid2],
+        ));
+      }
+    } else if (period == 'quarter') {
+      final y = localNow.year;
+      final q = ((localNow.month - 1) ~/ 3) + 1;
+      final startMonth = (q - 1) * 3 + 1;
+      horizonId = '$y-Q$q';
+      for (var m = startMonth; m < startMonth + 3; m++) {
+        final lastDay = DateTime.utc(y, m + 1, 0).day;
+        subWindows.add((
+          startDate: fmtDate(DateTime.utc(y, m, 1)),
+          endDate: fmtDate(DateTime.utc(y, m, 15)),
+          sampleDates: [fmtDate(DateTime.utc(y, m, 8))],
+        ));
+        subWindows.add((
+          startDate: fmtDate(DateTime.utc(y, m, 16)),
+          endDate: fmtDate(DateTime.utc(y, m, lastDay)),
+          sampleDates: [fmtDate(DateTime.utc(y, m, 23.clamp(16, lastDay)))],
+        ));
+      }
+    } else {
+      // year
+      final y = localNow.year;
+      horizonId = '$y';
+      for (var m = 1; m <= 12; m++) {
+        final lastDay = DateTime.utc(y, m + 1, 0).day;
+        subWindows.add((
+          startDate: fmtDate(DateTime.utc(y, m, 1)),
+          endDate: fmtDate(DateTime.utc(y, m, lastDay)),
+          sampleDates: [fmtDate(DateTime.utc(y, m, 15))],
+        ));
+      }
+    }
+
+    const anchorClock = '12:00';
+    final mixture = signalsNeededBy(mode);
+    final needed = probeAllSignals ? List<String>.of(signalNames) : mixture;
+
+    double? resolveNoon(String date) =>
+        _anchorAt(date, anchorClock, zone) ?? _anchorAt(date, '13:00', zone);
+
+    double resolveBoundaryStart(String date) =>
+        _anchorAt(date, '00:00', zone) ??
+        _anchorAt(date, '01:00', zone) ??
+        resolveNoon(date) ??
+        now;
+
+    double resolveBoundaryEnd(String date) =>
+        _anchorAt(date, '23:59', zone) ??
+        _anchorAt(date, '22:59', zone) ??
+        resolveNoon(date) ??
+        now;
+
+    final allEvaluated = <_Evaluated>[];
+    final allRawScores = <_RawScore>[];
+    final windows = <Map<String, Object?>>[];
+
+    for (final bucket in subWindows) {
+      final bucketScores = <double>[];
+      final bucketCoverages = <double>[];
+      for (final d in bucket.sampleDates) {
+        final ms = resolveNoon(d);
+        if (ms == null) continue;
+        final ev = _evaluate(ms, zone, category);
+        allEvaluated.add(ev);
+        bucketCoverages.add(ev.evidence.coverage);
+        final scored = _rawScoreOn(d, anchorClock, zone, category, mode, needed);
+        if (scored != null) {
+          allRawScores.add(scored);
+          bucketScores.add(scored.score);
+        }
+      }
+      if (bucketScores.isEmpty) continue;
+      final avgScore =
+          bucketScores.reduce((a, b) => a + b) / bucketScores.length;
+      final avgCov =
+          bucketCoverages.reduce((a, b) => a + b) / bucketCoverages.length;
+      final startMs = resolveBoundaryStart(bucket.startDate);
+      final endMs = resolveBoundaryEnd(bucket.endDate);
+      windows.add(<String, Object?>{
+        'startUtc': toIsoStringUtc(startMs),
+        'endUtc': toIsoStringUtc(endMs),
+        'startLocal': localAt(startMs, zone).iso,
+        'endLocal': localAt(endMs, zone).iso,
+        'score': displayPercent(avgScore),
+        'dataCoverage': jsNumber(roundTen(avgCov)),
+        'hourBranch': 6,
+        'meaning': 'symbolic_timing_score_not_probability',
+      });
+    }
+
+    windows.sort((a, b) {
+      final byScore = (b['score']! as int).compareTo(a['score']! as int);
+      if (byScore != 0) return byScore;
+      return (a['startUtc']! as String).compareTo(b['startUtc']! as String);
+    });
+    if (windows.length > 2) windows.removeRange(2, windows.length);
+
+    final fused = allEvaluated.isEmpty
+        ? _evaluate(now, zone, category).evidence
+        : weightedTimeAverage(<({double duration, Evidence evidence})>[
+            for (final ev in allEvaluated) (duration: 1.0, evidence: ev.evidence),
+          ]);
+
+    final meanRawScore = allRawScores.isEmpty
+        ? 0.0
+        : allRawScores.map((s) => s.score).reduce((a, b) => a + b) /
+              allRawScores.length;
+
+    // Aggregate raw & normalized signals for diagnostic transparency.
+    final meanRawSignals = <String, double>{};
+    final meanNormalized = <String, double>{};
+    if (allRawScores.isNotEmpty) {
+      for (final name in needed) {
+        final rawVals = [
+          for (final s in allRawScores)
+            if (s.raw.containsKey(name)) s.raw[name]!,
+        ];
+        if (rawVals.isNotEmpty) {
+          meanRawSignals[name] =
+              rawVals.reduce((a, b) => a + b) / rawVals.length;
+        }
+        final normVals = [
+          for (final s in allRawScores)
+            if (s.normalized.containsKey(name)) s.normalized[name]!,
+        ];
+        if (normVals.isNotEmpty) {
+          meanNormalized[name] =
+              normVals.reduce((a, b) => a + b) / normVals.length;
+        }
+      }
+    }
+
+    final anchorDate = localNow.date;
+    final priorScores = <double>[];
+    for (var k = 1; k <= 14; k++) {
+      final prior = _rawScoreOn(
+        civilDateShift(anchorDate, -k),
+        anchorClock,
+        zone,
+        category,
+        mode,
+        mixture,
+      );
+      if (prior != null) priorScores.add(prior.score);
+    }
+    final adjusted = adjustAgainstHistory(meanRawScore, priorScores);
+    final tenths = displayTenths(adjusted);
+
+    // Daily brief stays anchored to today's segments (identical to intraday).
+    final daySegments = <({double duration, _Evaluated value})>[
+      for (final s in segments)
+        (
+          duration: (s.end - s.start) / 1000,
+          value: _evaluate(s.start, zone, 'general'),
+        ),
+    ];
+    final energy = dailyEnergy(<({double duration, Evidence evidence})>[
+      for (final s in daySegments)
+        (duration: s.duration, evidence: s.value.raw),
+    ]);
+    final dayStart = daySegments.first.value;
+    final briefNumber =
+        dayStart.modules['N']!.diagnostics['personalDay']! as int;
+    final colors = dailyColors(
+      <ColorSegment>[
+        for (final s in daySegments)
+          (
+            duration: s.duration,
+            modules: <String, Evidence>{
+              for (final e in s.value.modules.entries) e.key: e.value.evidence,
+            },
+          ),
+      ],
+      dayStart.calendar.day.stem,
+      briefNumber,
+    );
+
+    final readingKey = _hash(<String, Object?>{
+      'profile': _profile.toJson(),
+      'rules': rulesetVersion,
+      'providers': resolvedProviders,
+      'zone': zone,
+      'period': period,
+      'horizon': horizonId,
+      'category': category,
+    });
+
+    final result = decision(mode, adjusted, fused.coverage, tenths);
+    final anchorEval = allEvaluated.isNotEmpty
+        ? allEvaluated.first
+        : _evaluate(now, zone, category);
+
+    return <String, Object?>{
+      ...base,
+      'status': result.status,
+      'winner': result.winner,
+      'percentages': result.percentages == null
+          ? null
+          : <String, Object?>{
+              for (final e in result.percentages!.entries)
+                e.key: jsNumber(e.value / 10),
+            },
+      if (result.dataCoverage != null)
+        'dataCoverage': jsNumber(result.dataCoverage!),
+      if (result.modeScore != null) 'modeScore': jsNumber(result.modeScore!),
+      if (result.modeBasis != null) 'modeBasis': result.modeBasis,
+      if (result.meaning != null) 'meaning': result.meaning,
+      'readingKey': readingKey,
+      'axisScores': <String, Object?>{
+        'action': jsNumber(roundTen(fused.a)),
+        'change': jsNumber(roundTen(fused.c)),
+        'selected': jsNumber(roundTen(adjusted)),
+      },
+      'scoring': <String, Object?>{
+        'system': scoringVersion,
+        'scaleVersion': scaleVersion,
+        'anchorLocal': '${anchorDate}T$anchorClock',
+        'signals': <String, Object?>{
+          for (final entry in meanRawSignals.entries)
+            entry.key: jsNumber(roundTen(entry.value)),
+        },
+        'normalized': <String, Object?>{
+          for (final entry in meanNormalized.entries)
+            entry.key: jsNumber(roundTen(entry.value)),
+        },
+        'rawModeScore': jsNumber(roundTen(meanRawScore)),
+        'priorDatesUsed': priorScores.length,
+        'priorMedian': priorScores.isEmpty
+            ? null
+            : jsNumber(roundTen(median(priorScores))),
+        'adjustedModeScore': jsNumber(roundTen(adjusted)),
+        'meaning': 'symbolic_alignment_not_success_probability',
+      },
+      'evaluatedAtUtc': toIsoStringUtc(now),
+      'luckyWindows': windows,
+      'windowStatus': windows.length == 2
+          ? 'two_available'
+          : windows.length == 1
+          ? 'one_remaining'
+          : 'no_15_minute_window',
+      'dailyBrief': <String, Object?>{
+        'luckyNumber': briefNumber,
+        'colors': colors,
+        'energy': <String, Object?>{
+          'level': energy.level,
+          'index': energy.index,
+          'dataCoverage': jsNumber(energy.dataCoverage),
+        },
+      },
+      'segments': <Object?>[
+        <String, Object?>{
+          'startUtc': toIsoStringUtc(now),
+          'endUtc': toIsoStringUtc(now + msPerHour),
+          'includedFromUtc': toIsoStringUtc(now),
+          'durationSeconds': 3600,
+          'modules': _moduleSummary(anchorEval.modules, diagnostics, category),
+        },
       ],
       'monetizationHandledByApp': true,
     };

@@ -1361,4 +1361,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get compassPillarAnimal => 'EARTHLY BRANCH';
+
+  @override
+  String get periodWeek => 'Week';
+
+  @override
+  String get periodMonth => 'Month';
+
+  @override
+  String get periodQuarter => 'Quarter';
+
+  @override
+  String get periodYear => 'Year';
+
+  @override
+  String get periodLongTermLabel => 'LONG-TERM';
+
+  @override
+  String get luckyTimesWeek => 'Strongest days this week';
+
+  @override
+  String get luckyTimesMonth => 'Strongest windows this month';
+
+  @override
+  String get luckyTimesQuarter => 'Peak periods this quarter';
+
+  @override
+  String get luckyTimesYear => 'Peak months this year';
 }

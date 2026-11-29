@@ -164,6 +164,10 @@ String periodLabel(AppLocalizations l10n, TimePeriod period) =>
       TimePeriod.midday => l10n.periodMidday,
       TimePeriod.afternoon => l10n.periodAfternoon,
       TimePeriod.evening => l10n.periodEvening,
+      TimePeriod.week => l10n.periodWeek,
+      TimePeriod.month => l10n.periodMonth,
+      TimePeriod.quarter => l10n.periodQuarter,
+      TimePeriod.year => l10n.periodYear,
     };
 
 /// One complete heading per period, never a translated chip label dropped into
@@ -178,6 +182,10 @@ String? luckyTimesHeading(AppLocalizations l10n, TimePeriod period) =>
       TimePeriod.midday => l10n.luckyTimesMidday,
       TimePeriod.afternoon => l10n.luckyTimesAfternoon,
       TimePeriod.evening => l10n.luckyTimesEvening,
+      TimePeriod.week => l10n.luckyTimesWeek,
+      TimePeriod.month => l10n.luckyTimesMonth,
+      TimePeriod.quarter => l10n.luckyTimesQuarter,
+      TimePeriod.year => l10n.luckyTimesYear,
     };
 
 // ---------------------------------------------------------------------------
@@ -322,6 +330,14 @@ String formatDate(String localeName, DateTime date) =>
 /// The short day-and-month stamp on the Today's signals card.
 String formatShortDate(String localeName, DateTime date) =>
     DateFormat.MMMd(localeName).format(date);
+
+/// A weekday + short date label for Weekly peak-day windows.
+String formatWeekdayShortDate(String localeName, DateTime date) =>
+    DateFormat.MMMEd(localeName).format(date);
+
+/// A month + year label for Yearly peak-month windows.
+String formatMonthYear(String localeName, DateTime date) =>
+    DateFormat.yMMM(localeName).format(date);
 
 // ---------------------------------------------------------------------------
 // Profile edit cooldowns

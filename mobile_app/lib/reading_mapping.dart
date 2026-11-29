@@ -40,6 +40,10 @@ engine.TimePeriod toEnginePeriod(TimePeriod period) => switch (period) {
   TimePeriod.midday => engine.TimePeriod.midday,
   TimePeriod.afternoon => engine.TimePeriod.afternoon,
   TimePeriod.evening => engine.TimePeriod.evening,
+  TimePeriod.week => engine.TimePeriod.week,
+  TimePeriod.month => engine.TimePeriod.month,
+  TimePeriod.quarter => engine.TimePeriod.quarter,
+  TimePeriod.year => engine.TimePeriod.year,
 };
 
 TimePeriod fromEnginePeriod(engine.TimePeriod period) => switch (period) {
@@ -48,4 +52,8 @@ TimePeriod fromEnginePeriod(engine.TimePeriod period) => switch (period) {
   engine.TimePeriod.midday => TimePeriod.midday,
   engine.TimePeriod.afternoon => TimePeriod.afternoon,
   engine.TimePeriod.evening => TimePeriod.evening,
+  engine.TimePeriod.week => TimePeriod.week,
+  engine.TimePeriod.month => TimePeriod.month,
+  engine.TimePeriod.quarter => TimePeriod.quarter,
+  engine.TimePeriod.year => TimePeriod.year,
 };

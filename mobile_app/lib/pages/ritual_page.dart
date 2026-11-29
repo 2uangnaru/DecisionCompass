@@ -231,16 +231,16 @@ class _RitualPageState extends State<RitualPage>
 
   void _onQuotaChanged() {
     if (mounted) {
-      if (widget.dependencies.plusActive && widget.isCooldown == null) {
-        // Plus removes the energy cooldown at once; the ritual must not keep
-        // showing a wait (or an ad) captured before the purchase.
+      if (widget.dependencies.skipCooldownActive && widget.isCooldown == null) {
+        // Lite & Plus remove the energy cooldown at once; the ritual must not
+        // keep showing a wait (or an ad) captured before the purchase.
         final now = widget.dependencies.nowLocal();
         _isQuotaExhaustedOverride = widget.isQuotaExhausted;
         _isCooldown =
             _isQuotaExhausted ||
             widget.dependencies.quotaManager.isCooldown(now);
       }
-      if (_isPeriodLocked(_period)) {
+      if (_isPeriodLocked(_period) || _isMacroTierLocked(_period)) {
         _period = TimePeriod.now;
       }
       _syncPulseDuration();
@@ -255,12 +255,27 @@ class _RitualPageState extends State<RitualPage>
   ValueNotifier<int> _periodTrigger(TimePeriod p) =>
       _periodTriggers.putIfAbsent(p, () => ValueNotifier<int>(0));
 
+  /// Long-term macro horizons (`week`, `month`, `quarter`, `year`) are gated
+  /// strictly by paid tier and can NEVER be unlocked via rewarded ads.
+  bool _isMacroTierLocked(TimePeriod period) {
+    if (!period.isMacroHorizon) return false;
+    return switch (period) {
+      TimePeriod.week ||
+      TimePeriod.month => !widget.dependencies.canViewWeekAndMonth,
+      TimePeriod.quarter ||
+      TimePeriod.year => !widget.dependencies.canViewQuarterAndYear,
+      _ => false,
+    };
+  }
+
   bool _isPeriodLocked(TimePeriod period) {
-    // Plus and ad-free builds unlock still-available periods; elapsed ones
-    // stay muted elsewhere.
+    // Macro horizons are never ad-locked (they use tier gating instead).
+    if (period.isMacroHorizon) return false;
+    // Lite, Plus, and ad-free builds unlock still-available intraday periods;
+    // elapsed ones stay muted elsewhere.
     if (!widget.dependencies.adsEnabled ||
         period == TimePeriod.now ||
-        widget.dependencies.plusActive) {
+        widget.dependencies.adFreeActive) {
       return false;
     }
     final now = widget.dependencies.nowLocal();
@@ -270,6 +285,23 @@ class _RitualPageState extends State<RitualPage>
       return false;
     }
     return !_unlockedPeriods.contains(period);
+  }
+
+  Future<void> _openMacroPaywall(TimePeriod period) async {
+    if (!widget.dependencies.plusEnabled) return;
+    final trigger = switch (period) {
+      TimePeriod.week => PaywallTrigger.week,
+      TimePeriod.month => PaywallTrigger.month,
+      TimePeriod.quarter => PaywallTrigger.quarter,
+      TimePeriod.year => PaywallTrigger.year,
+      _ => PaywallTrigger.general,
+    };
+    await _openPlusSheet(trigger: trigger);
+    if (!mounted) return;
+    // If the user upgraded and unlocked this macro period, select it right away.
+    if (!_isMacroTierLocked(period)) {
+      setState(() => _period = period);
+    }
   }
 
   /// Plays the rewarded ad straight from the locked chip, like Home.
@@ -764,7 +796,7 @@ class _RitualPageState extends State<RitualPage>
 
   @override
   Widget build(BuildContext context) {
-    if (_isPeriodLocked(_period)) {
+    if (_isPeriodLocked(_period) || _isMacroTierLocked(_period)) {
       _period = TimePeriod.now;
     }
     final reduceMotion = MediaQuery.of(context).disableAnimations;
@@ -813,8 +845,8 @@ class _RitualPageState extends State<RitualPage>
               },
             ),
           ),
-          // Plus is ad-free: no banner and no reserved blank slot.
-          if (!widget.dependencies.plusActive)
+          // Lite & Plus are ad-free: no banner and no reserved blank slot.
+          if (!widget.dependencies.adFreeActive)
             AdBannerSlot(
               ads: widget.dependencies.adService,
               placement: BannerPlacement.reveal,
@@ -918,12 +950,17 @@ class _RitualPageState extends State<RitualPage>
                           ? 1 + pulse * 0.006
                           : 1 + pulse * 0.02;
 
+                      final isMacro = _period.isMacroHorizon;
                       final auraColor = _isQuotaExhausted
                           ? const Color(0xFFE27C7C)
                                 .withValues(alpha: 0.07 + pulse * 0.08)
                           : _isCooldown
                           ? const Color(0xFFE2A84B)
                                 .withValues(alpha: 0.16 + pulse * 0.20)
+                          : isMacro
+                          ? CompassColors.gold.withValues(
+                              alpha: 0.22 + pulse * 0.28,
+                            )
                           : CompassColors.blueLight.withValues(
                               alpha: 0.2 + pulse * 0.28,
                             );
@@ -978,6 +1015,13 @@ class _RitualPageState extends State<RitualPage>
                                           Color(0xFF131520),
                                         ],
                                       )
+                                    : isMacro
+                                    ? const RadialGradient(
+                                        colors: [
+                                          Color(0xFF433115),
+                                          Color(0xFF1D150A),
+                                        ],
+                                      )
                                     : const RadialGradient(
                                         colors: [
                                           Color(0xFF286DA5),
@@ -992,6 +1036,8 @@ class _RitualPageState extends State<RitualPage>
                                       : _isCooldown
                                       ? const Color(0xFFE2A84B)
                                             .withValues(alpha: 0.85)
+                                      : isMacro
+                                      ? CompassColors.gold
                                       : CompassColors.blueLight,
                                   width: 1.4,
                                 ),
@@ -1004,6 +1050,10 @@ class _RitualPageState extends State<RitualPage>
                                         : _isCooldown
                                         ? const Color(0xFFE2A84B)
                                               .withValues(alpha: 0.25)
+                                        : isMacro
+                                        ? CompassColors.gold.withValues(
+                                            alpha: 0.32,
+                                          )
                                         : CompassColors.blueLight.withValues(
                                             alpha: 0.3,
                                           ),
@@ -1099,7 +1149,7 @@ class _RitualPageState extends State<RitualPage>
                   // Plus has no cooldown, but its six daily credits are real.
                   : _isQuotaExhausted
                   ? l10n.dailyQuotaExhaustedTitle
-                  : (!energySnapshot.isPlusActive && _isCooldown)
+                  : (!energySnapshot.canSkipCooldown && _isCooldown)
                   ? l10n.energyCooldownTitle(_countdownString)
                   : l10n.tapWhenReady,
               key: const Key('ritual_ready_title'),
@@ -1107,12 +1157,12 @@ class _RitualPageState extends State<RitualPage>
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                 fontSize:
                     (_isQuotaExhausted ||
-                        (!energySnapshot.isPlusActive && _isCooldown))
+                        (!energySnapshot.canSkipCooldown && _isCooldown))
                     ? 15.5
                     : null,
                 color: _isQuotaExhausted
                     ? const Color(0xFFE27C7C)
-                    : (!energySnapshot.isPlusActive && _isCooldown)
+                    : (!energySnapshot.canSkipCooldown && _isCooldown)
                     ? const Color(0xFFF3E0A2)
                     : null,
               ),
@@ -1162,24 +1212,31 @@ class _RitualPageState extends State<RitualPage>
     );
   }
 
-  /// Free readers in cooldown or out of credits, and Plus owners who spent
+  /// Free readers in cooldown or out of credits, and Plus VIP owners who spent
   /// all six, may opt in to a rewarded ad for a bonus credit when ads are
-  /// enabled. Plus never waits on a cooldown, so it is never offered one for that.
+  /// enabled. Lite is strictly capped at 3 ad-free turns/day (upgrade to Plus
+  /// for 6).
   bool _offersRewardedCredit(ReadingEnergySnapshot snapshot) =>
       widget.dependencies.adsEnabled &&
-      (_isQuotaExhausted || (!snapshot.isPlusActive && _isCooldown));
+      !snapshot.isLiteActive &&
+      (_isQuotaExhausted || (!snapshot.canSkipCooldown && _isCooldown));
 
   ReadingEnergySnapshot _currentEnergySnapshot() {
     return ReadingEnergySnapshot.fromQuota(
       quota: widget.dependencies.quotaManager,
       nowLocal: widget.dependencies.nowLocal(),
-      isCooldownOverride: _isCooldown,
+      isCooldownOverride: widget.dependencies.skipCooldownActive
+          ? false
+          : _isCooldown,
       isQuotaExhaustedOverride: _isQuotaExhausted,
       isPlusActiveOverride: widget.dependencies.plusActive,
+      accessTierOverride: widget.dependencies.accessTier,
     );
   }
 
-  Future<void> _openPlusSheet() async {
+  Future<void> _openPlusSheet({
+    PaywallTrigger trigger = PaywallTrigger.general,
+  }) async {
     if (!widget.dependencies.plusEnabled) return;
     final snapshot = _currentEnergySnapshot();
     if (snapshot.isPlusActive) {
@@ -1195,16 +1252,17 @@ class _RitualPageState extends State<RitualPage>
         snapshot: snapshot,
         snapshotResolver: _currentEnergySnapshot,
         plus: widget.dependencies.plus,
+        trigger: trigger,
       );
     }
   }
 
-  /// Compact chips, wrapped and centred so all five fit a 360dp phone without
-  /// overflow and without competing with the reveal circle for attention.
+  /// 2-row period selector:
+  /// - Row 1: Intraday periods (`NOW`, `Morning`, `Midday`, `Afternoon`,
+  ///   `Evening`). Elapsed periods are muted grey without a "· Passed" suffix.
+  /// - Row 2: Long-term macro horizons (`Week`, `Month`, `Quarter`, `Year`)
+  ///   gated strictly by paid tier (`LITE` / `PLUS`), never by rewarded ads.
   Widget _periodSelector(AppLocalizations l10n) {
-    // Availability is read on every build, so a period that closes while the
-    // screen is open stops being offered. The engine's own `period_elapsed`
-    // answer stays the authority if the clock crosses a boundary after the tap.
     return Column(
       children: [
         Text(
@@ -1221,21 +1279,17 @@ class _RitualPageState extends State<RitualPage>
           alignment: WrapAlignment.center,
           spacing: 7,
           runSpacing: 2,
-          children: TimePeriod.values.map((period) {
+          children: TimePeriod.intradayValues.map((period) {
             final availability = _availability(period);
             final elapsed = !availability.selectable;
             final selected = period == _period;
             final label = periodLabel(l10n, period);
-            // Two complete labels joined by a separator, so no language has to
-            // fit "Passed" into an English sentence frame. A period that is
-            // still running but under its cutoff says so instead: it has not
-            // passed, there is simply not enough of it left.
+            // Elapsed intraday periods simply mute to grey without appending
+            // "· Passed" / "· Đã qua", keeping chips compact across all 8 locales.
             final suffix = switch (availability.status) {
-              PeriodStatus.available => null,
-              PeriodStatus.tooLittleTime => l10n.periodTooLittleTime,
-              PeriodStatus.passed => l10n.periodPassed,
-              // Not a claim about the period — a claim about this screen. It
-              // has no clock to measure the period against yet.
+              PeriodStatus.available ||
+              PeriodStatus.tooLittleTime ||
+              PeriodStatus.passed => null,
               PeriodStatus.unknownTimezone =>
                 _zoneLookup == _ZoneLookup.resolving
                     ? l10n.periodCheckingTimezone
@@ -1248,7 +1302,7 @@ class _RitualPageState extends State<RitualPage>
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: elapsed
-                    ? CompassColors.muted
+                    ? CompassColors.muted.withValues(alpha: 0.62)
                     : locked
                     ? CompassColors.muted
                     : selected
@@ -1275,7 +1329,6 @@ class _RitualPageState extends State<RitualPage>
                           _unlockPeriodWithAd(period);
                           return;
                         }
-                        // A cutoff may have passed since the last paint.
                         if (!_availability(period).selectable) {
                           setState(() {});
                           return;
@@ -1283,10 +1336,12 @@ class _RitualPageState extends State<RitualPage>
                         setState(() => _period = period);
                       },
                 backgroundColor: Colors.white.withValues(alpha: 0.04),
-                disabledColor: Colors.white.withValues(alpha: 0.02),
+                disabledColor: Colors.white.withValues(alpha: 0.025),
                 selectedColor: const Color(0xFF244C78),
                 side: BorderSide(
-                  color: selected && !elapsed
+                  color: elapsed
+                      ? CompassColors.line.withValues(alpha: 0.35)
+                      : selected
                       ? CompassColors.blueLight
                       : CompassColors.line,
                 ),
@@ -1305,7 +1360,193 @@ class _RitualPageState extends State<RitualPage>
             );
           }).toList(),
         ),
+        if (widget.dependencies.plusEnabled) ...[
+          const SizedBox(height: 8),
+          _macroHorizonRow(l10n),
+        ],
         if (_zoneLookup == _ZoneLookup.failed) _zoneRetry(l10n),
+      ],
+    );
+  }
+
+  Widget _macroHorizonRow(AppLocalizations l10n) {
+    return Column(
+      key: const Key('ritual_macro_period_selector'),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      CompassColors.gold.withValues(alpha: 0.0),
+                      CompassColors.gold.withValues(alpha: 0.40),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                '✦ ${l10n.periodLongTermLabel}',
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: trackingFor(context, 1.1),
+                  color: CompassColors.gold.withValues(alpha: 0.90),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Container(
+                height: 1,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      CompassColors.gold.withValues(alpha: 0.40),
+                      CompassColors.gold.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+        Row(
+          children: [
+            for (var i = 0; i < TimePeriod.macroValues.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              Expanded(child: _macroChip(l10n, TimePeriod.macroValues[i])),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _macroChip(AppLocalizations l10n, TimePeriod period) {
+    final tierLocked = _isMacroTierLocked(period);
+    final selected = _period == period;
+    final isLiteHorizon =
+        period == TimePeriod.week || period == TimePeriod.month;
+    final label = periodLabel(l10n, period);
+
+    final borderColor = selected
+        ? (isLiteHorizon ? CompassColors.blueLight : CompassColors.gold)
+        : tierLocked
+        ? (isLiteHorizon
+              ? CompassColors.blueLight.withValues(alpha: 0.40)
+              : CompassColors.gold.withValues(alpha: 0.45))
+        : CompassColors.line;
+
+    final bgColor = selected
+        ? (isLiteHorizon ? const Color(0xFF1A3E66) : const Color(0xFF3A2A10))
+        : tierLocked
+        ? (isLiteHorizon
+              ? const Color(0xFF121F36).withValues(alpha: 0.9)
+              : const Color(0xFF221A0E).withValues(alpha: 0.85))
+        : Colors.white.withValues(alpha: 0.05);
+
+    final textColor = selected
+        ? Colors.white
+        : tierLocked
+        ? (isLiteHorizon
+              ? const Color(0xFFC4E1FA)
+              : const Color(0xFFF3DDA2))
+        : CompassColors.text;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: Key('ritual_period_${period.name}'),
+            onTap: _locked
+                ? null
+                : () {
+                    if (tierLocked) {
+                      _openMacroPaywall(period);
+                      return;
+                    }
+                    setState(() => _period = period);
+                  },
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: borderColor,
+                  width: selected ? 1.35 : 0.95,
+                ),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: (isLiteHorizon
+                                  ? CompassColors.blueLight
+                                  : CompassColors.gold)
+                              .withValues(alpha: 0.25),
+                          blurRadius: 10,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (tierLocked)
+          Positioned(
+            top: -6.5,
+            right: 4,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: isLiteHorizon
+                      ? const Color(0xFF173558)
+                      : const Color(0xFF3A280E),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: isLiteHorizon
+                        ? CompassColors.blueLight.withValues(alpha: 0.85)
+                        : CompassColors.gold.withValues(alpha: 0.90),
+                    width: 0.75,
+                  ),
+                ),
+                child: Text(
+                  isLiteHorizon ? 'LITE' : '✦ PLUS',
+                  style: TextStyle(
+                    fontSize: 7.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.3,
+                    color: isLiteHorizon
+                        ? const Color(0xFFBEE3FF)
+                        : const Color(0xFFFFE8A3),
+                    height: 1.1,
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

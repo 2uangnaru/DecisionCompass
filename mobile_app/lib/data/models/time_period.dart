@@ -11,11 +11,21 @@ enum TimePeriod {
   morning('morning'),
   midday('midday'),
   afternoon('afternoon'),
-  evening('evening');
+  evening('evening'),
+  week('week'),
+  month('month'),
+  quarter('quarter'),
+  year('year');
 
   const TimePeriod(this.wireValue);
 
   final String wireValue;
+
+  bool get isMacroHorizon =>
+      this == TimePeriod.week ||
+      this == TimePeriod.month ||
+      this == TimePeriod.quarter ||
+      this == TimePeriod.year;
 
   static TimePeriod fromWire(String value, {String context = 'TimePeriod'}) {
     for (final period in TimePeriod.values) {

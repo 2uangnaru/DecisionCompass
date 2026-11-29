@@ -1253,4 +1253,31 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get compassPillarAnimal => '지지 동물';
+
+  @override
+  String get periodWeek => '이번 주';
+
+  @override
+  String get periodMonth => '이번 달';
+
+  @override
+  String get periodQuarter => '분기';
+
+  @override
+  String get periodYear => '올해';
+
+  @override
+  String get periodLongTermLabel => '장기';
+
+  @override
+  String get luckyTimesWeek => '이번 주 가장 좋은 날';
+
+  @override
+  String get luckyTimesMonth => '이번 달 가장 좋은 시기';
+
+  @override
+  String get luckyTimesQuarter => '이번 분기 핵심 시기';
+
+  @override
+  String get luckyTimesYear => '올해 가장 빛나는 달';
 }

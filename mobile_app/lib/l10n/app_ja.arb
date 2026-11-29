@@ -388,5 +388,14 @@
   "compassPillarVedic": "ヴェーダ星宿",
   "compassPillarLifePath": "運命数",
   "compassPillarElement": "五行本命",
-  "compassPillarAnimal": "十二支"
+  "compassPillarAnimal": "十二支",
+  "periodWeek": "今週",
+  "periodMonth": "今月",
+  "periodQuarter": "四半期",
+  "periodYear": "今年",
+  "periodLongTermLabel": "長期",
+  "luckyTimesWeek": "今週の好調な日",
+  "luckyTimesMonth": "今月の好調な期間",
+  "luckyTimesQuarter": "今四半期の好機",
+  "luckyTimesYear": "今年の好調な月"
 }

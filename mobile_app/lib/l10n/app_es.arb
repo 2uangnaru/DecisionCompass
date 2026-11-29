@@ -388,5 +388,14 @@
   "compassPillarVedic": "LUNA VÉDICA",
   "compassPillarLifePath": "NÚMERO MAESTRO",
   "compassPillarElement": "ELEMENTO",
-  "compassPillarAnimal": "SIGNO ORIENTAL"
+  "compassPillarAnimal": "SIGNO ORIENTAL",
+  "periodWeek": "Semana",
+  "periodMonth": "Mes",
+  "periodQuarter": "Trimestre",
+  "periodYear": "Año",
+  "periodLongTermLabel": "LARGO PLAZO",
+  "luckyTimesWeek": "Días más favorables de esta semana",
+  "luckyTimesMonth": "Etapas más favorables de este mes",
+  "luckyTimesQuarter": "Periodos clave de este trimestre",
+  "luckyTimesYear": "Meses más destacados de este año"
 }
